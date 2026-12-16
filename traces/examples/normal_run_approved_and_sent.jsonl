@@ -1,0 +1,21 @@
+{"ts": "2026-12-16T13:01:09.813+00:00", "run_id": "733b960d443c", "event": "node", "name": "input_validation", "status": "ok", "duration_ms": 1}
+{"ts": "2026-12-16T13:01:09.844+00:00", "run_id": "733b960d443c", "event": "node", "name": "pubmed_retrieval", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T13:01:23.881+00:00", "run_id": "733b960d443c", "event": "tool_call", "name": "faiss.build_index", "status": "ok", "duration_ms": 14041}
+{"ts": "2026-12-16T13:01:23.971+00:00", "run_id": "733b960d443c", "event": "tool_call", "name": "faiss.search", "status": "ok", "duration_ms": 91}
+{"ts": "2026-12-16T13:01:23.979+00:00", "run_id": "733b960d443c", "event": "node", "name": "synthetic_retrieval", "status": "ok", "duration_ms": 14135}
+{"ts": "2026-12-16T13:01:23.987+00:00", "run_id": "733b960d443c", "event": "node", "name": "normalize_evidence", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T13:01:24.029+00:00", "run_id": "733b960d443c", "event": "node", "name": "eligibility", "status": "ok", "duration_ms": 17}
+{"ts": "2026-12-16T13:01:32.213+00:00", "run_id": "733b960d443c", "event": "tool_call", "name": "gemini.generate_content", "model": "gemini-3.5-flash-lite", "schema": "SummaryOutput", "duration_ms": 6607, "prompt_tokens": 933, "output_tokens": 805}
+{"ts": "2026-12-16T13:01:32.229+00:00", "run_id": "733b960d443c", "event": "node", "name": "summarizer", "status": "ok", "duration_ms": 8192}
+{"ts": "2026-12-16T13:01:36.588+00:00", "run_id": "733b960d443c", "event": "tool_call", "name": "gemini.generate_content", "model": "gemini-3.5-flash-lite", "schema": "LLMCriticOutput", "duration_ms": 3355, "prompt_tokens": 1713, "output_tokens": 9}
+{"ts": "2026-12-16T13:01:36.596+00:00", "run_id": "733b960d443c", "event": "critic_decision", "status": "PASS", "revision_count": 0, "issues": 0}
+{"ts": "2026-12-16T13:01:36.596+00:00", "run_id": "733b960d443c", "event": "node", "name": "critic", "status": "ok", "duration_ms": 4359}
+{"ts": "2026-12-16T13:01:36.605+00:00", "run_id": "733b960d443c", "event": "node", "name": "prepare_report", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T13:01:36.612+00:00", "run_id": "733b960d443c", "event": "node", "name": "human_approval", "status": "interrupted", "duration_ms": 0, "error": ""}
+{"ts": "2026-12-16T13:03:53.197+00:00", "run_id": "733b960d443c", "event": "approval_decision", "decision": "approve", "version_hash": "4a1c0f87f6604cf7c0a735ac9a97ef0ad68fb2434aa2a31efe4c8e79ef649ba7"}
+{"ts": "2026-12-16T13:03:53.212+00:00", "run_id": "733b960d443c", "event": "node", "name": "human_approval", "status": "ok", "duration_ms": 127}
+{"ts": "2026-12-16T13:03:56.272+00:00", "run_id": "733b960d443c", "event": "tool_call", "name": "gmail.messages.send", "status": "ok", "duration_ms": 2972}
+{"ts": "2026-12-16T13:03:56.387+00:00", "run_id": "733b960d443c", "event": "delivery", "status": "sent", "delivery_id": "ffaa2e9a-8ab8-4cbf-a438-fcd5f0387b3d"}
+{"ts": "2026-12-16T13:03:56.387+00:00", "run_id": "733b960d443c", "event": "node", "name": "gmail_delivery", "status": "ok", "duration_ms": 3152}
+{"ts": "2026-12-16T13:03:56.436+00:00", "run_id": "733b960d443c", "event": "run_finished", "final_status": "sent"}
+{"ts": "2026-12-16T13:03:56.438+00:00", "run_id": "733b960d443c", "event": "node", "name": "finalize", "status": "ok", "duration_ms": 2}

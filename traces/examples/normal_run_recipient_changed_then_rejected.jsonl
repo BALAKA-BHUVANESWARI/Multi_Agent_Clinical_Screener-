@@ -1,0 +1,22 @@
+{"ts": "2026-12-16T12:22:55.063+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "input_validation", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T12:22:56.086+00:00", "run_id": "50cb6f1c9414", "event": "tool_call", "name": "pubmed.esearch.fcgi", "status": "ok", "duration_ms": 1012}
+{"ts": "2026-12-16T12:22:57.371+00:00", "run_id": "50cb6f1c9414", "event": "tool_call", "name": "pubmed.efetch.fcgi", "status": "ok", "duration_ms": 1284}
+{"ts": "2026-12-16T12:22:57.387+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "pubmed_retrieval", "status": "ok", "duration_ms": 2315}
+{"ts": "2026-12-16T12:23:08.637+00:00", "run_id": "50cb6f1c9414", "event": "tool_call", "name": "faiss.build_index", "status": "ok", "duration_ms": 13570}
+{"ts": "2026-12-16T12:23:08.692+00:00", "run_id": "50cb6f1c9414", "event": "tool_call", "name": "faiss.search", "status": "ok", "duration_ms": 46}
+{"ts": "2026-12-16T12:23:08.693+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "synthetic_retrieval", "status": "ok", "duration_ms": 13618}
+{"ts": "2026-12-16T12:23:08.695+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "normalize_evidence", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T12:23:08.710+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "eligibility", "status": "ok", "duration_ms": 15}
+{"ts": "2026-12-16T12:23:08.716+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "summarizer", "status": "ok", "duration_ms": 1}
+{"ts": "2026-12-16T12:23:08.724+00:00", "run_id": "50cb6f1c9414", "event": "critic_decision", "status": "PASS", "revision_count": 0, "issues": 0}
+{"ts": "2026-12-16T12:23:08.725+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "critic", "status": "ok", "duration_ms": 5}
+{"ts": "2026-12-16T12:23:08.728+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "prepare_report", "status": "ok", "duration_ms": 1}
+{"ts": "2026-12-16T12:23:08.731+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "human_approval", "status": "interrupted", "duration_ms": 0, "error": ""}
+{"ts": "2026-12-16T12:23:09.177+00:00", "run_id": "50cb6f1c9414", "event": "approval_decision", "decision": "change_recipient", "version_hash": "77f6f00d4c1a7d2aaa41c0425df5664c52e76934291b17c92be6608b056a7560"}
+{"ts": "2026-12-16T12:23:09.177+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "human_approval", "status": "ok", "duration_ms": 144}
+{"ts": "2026-12-16T12:23:09.196+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "prepare_report", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T12:23:09.210+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "human_approval", "status": "interrupted", "duration_ms": 0, "error": ""}
+{"ts": "2026-12-16T12:23:13.337+00:00", "run_id": "50cb6f1c9414", "event": "approval_decision", "decision": "reject", "version_hash": "082eba9be4d602ed97a632cf971b19e24448a4896882d3b8951b8b86621c583f"}
+{"ts": "2026-12-16T12:23:13.337+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "human_approval", "status": "ok", "duration_ms": 83}
+{"ts": "2026-12-16T12:23:13.358+00:00", "run_id": "50cb6f1c9414", "event": "run_finished", "final_status": "rejected"}
+{"ts": "2026-12-16T12:23:13.358+00:00", "run_id": "50cb6f1c9414", "event": "node", "name": "finalize", "status": "ok", "duration_ms": 1}

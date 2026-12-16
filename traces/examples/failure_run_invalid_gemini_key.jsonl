@@ -1,0 +1,10 @@
+{"ts": "2026-12-16T13:11:49.921+00:00", "run_id": "7d2340461a4a", "event": "node", "name": "input_validation", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T13:11:49.932+00:00", "run_id": "7d2340461a4a", "event": "node", "name": "pubmed_retrieval", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T13:12:06.342+00:00", "run_id": "7d2340461a4a", "event": "tool_call", "name": "faiss.build_index", "status": "ok", "duration_ms": 16409}
+{"ts": "2026-12-16T13:12:06.367+00:00", "run_id": "7d2340461a4a", "event": "tool_call", "name": "faiss.search", "status": "ok", "duration_ms": 24}
+{"ts": "2026-12-16T13:12:06.394+00:00", "run_id": "7d2340461a4a", "event": "node", "name": "synthetic_retrieval", "status": "ok", "duration_ms": 16460}
+{"ts": "2026-12-16T13:12:06.400+00:00", "run_id": "7d2340461a4a", "event": "node", "name": "normalize_evidence", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T13:12:06.413+00:00", "run_id": "7d2340461a4a", "event": "node", "name": "eligibility", "status": "ok", "duration_ms": 8}
+{"ts": "2026-12-16T13:12:07.518+00:00", "run_id": "7d2340461a4a", "event": "node", "name": "summarizer", "status": "ok", "duration_ms": 1096}
+{"ts": "2026-12-16T13:12:07.529+00:00", "run_id": "7d2340461a4a", "event": "run_finished", "final_status": "summary_failed"}
+{"ts": "2026-12-16T13:12:07.531+00:00", "run_id": "7d2340461a4a", "event": "node", "name": "finalize", "status": "ok", "duration_ms": 2}

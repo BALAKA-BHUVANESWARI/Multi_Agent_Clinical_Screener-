@@ -1,0 +1,18 @@
+{"ts": "2026-12-16T12:23:28.360+00:00", "run_id": "444622e03500", "event": "node", "name": "input_validation", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T12:23:28.366+00:00", "run_id": "444622e03500", "event": "node", "name": "pubmed_retrieval", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T12:23:36.912+00:00", "run_id": "444622e03500", "event": "tool_call", "name": "faiss.build_index", "status": "ok", "duration_ms": 8547}
+{"ts": "2026-12-16T12:23:36.975+00:00", "run_id": "444622e03500", "event": "tool_call", "name": "faiss.search", "status": "ok", "duration_ms": 61}
+{"ts": "2026-12-16T12:23:36.977+00:00", "run_id": "444622e03500", "event": "node", "name": "synthetic_retrieval", "status": "ok", "duration_ms": 8611}
+{"ts": "2026-12-16T12:23:36.977+00:00", "run_id": "444622e03500", "event": "node", "name": "normalize_evidence", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T12:23:36.989+00:00", "run_id": "444622e03500", "event": "node", "name": "eligibility", "status": "ok", "duration_ms": 6}
+{"ts": "2026-12-16T12:23:36.993+00:00", "run_id": "444622e03500", "event": "node", "name": "summarizer", "status": "ok", "duration_ms": 1}
+{"ts": "2026-12-16T12:23:36.999+00:00", "run_id": "444622e03500", "event": "critic_decision", "status": "PASS", "revision_count": 0, "issues": 0}
+{"ts": "2026-12-16T12:23:36.999+00:00", "run_id": "444622e03500", "event": "node", "name": "critic", "status": "ok", "duration_ms": 3}
+{"ts": "2026-12-16T12:23:37.004+00:00", "run_id": "444622e03500", "event": "node", "name": "prepare_report", "status": "ok", "duration_ms": 0}
+{"ts": "2026-12-16T12:23:37.009+00:00", "run_id": "444622e03500", "event": "node", "name": "human_approval", "status": "interrupted", "duration_ms": 0, "error": ""}
+{"ts": "2026-12-16T12:23:37.353+00:00", "run_id": "444622e03500", "event": "approval_decision", "decision": "approve", "version_hash": "b4ef1af240a1d78cd0dc893d0f93e70a917c04caafc624eb98480ffe516c5b9b"}
+{"ts": "2026-12-16T12:23:37.354+00:00", "run_id": "444622e03500", "event": "node", "name": "human_approval", "status": "ok", "duration_ms": 50}
+{"ts": "2026-12-16T12:23:38.217+00:00", "run_id": "444622e03500", "event": "tool_call", "name": "gmail.messages.send", "status": "error", "duration_ms": 783, "error": "GmailSendFailed: Gmail is not authorised yet. Run: python -m app.main gmail-auth"}
+{"ts": "2026-12-16T12:23:38.259+00:00", "run_id": "444622e03500", "event": "delivery", "status": "failed", "delivery_id": "dfe36906-8f5a-4c39-b1b3-cac4f04d8777"}
+{"ts": "2026-12-16T12:23:38.261+00:00", "run_id": "444622e03500", "event": "node", "name": "gmail_delivery", "status": "ok", "duration_ms": 901}
+{"ts": "2026-12-16T12:23:38.263+00:00", "run_id": "444622e03500", "event": "node", "name": "human_approval", "status": "interrupted", "duration_ms": 0, "error": ""}

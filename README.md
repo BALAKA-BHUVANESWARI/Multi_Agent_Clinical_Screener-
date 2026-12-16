@@ -341,6 +341,25 @@ See [evaluation/evaluation_table.md](evaluation/evaluation_table.md) (scenario, 
 python evaluation/run_evaluation.py
 ```
 
+### System evaluation: quality, latency, reliability, cost
+
+Measured on 16 December 2026 with real Gemini calls: 5 normal runs and 3 runs with an injected Gemini 503. Full report: [evaluation/system_evaluation.md](evaluation/system_evaluation.md).
+
+| Dimension | Metric | Result |
+|---|---|---|
+| Quality | Correct screening (3 include, 4 exclude, 1 needs review) | 5/5 runs |
+| Quality | Correct event counts and Critic PASS, in runs that produced a report | 2/2 runs |
+| Latency | End to end, completed runs (excluding human approval time) | 9 s to 76 s (n=2; the slow run includes loading the embedding model) |
+| Latency | Summarizer / Critic, median | 8.8 s / 1.3 s |
+| Reliability | Normal runs that completed | 2/5. All 3 failures were Gemini free-tier 503 "high demand" after 3 attempts |
+| Reliability | Recovered after an injected 503 | 1/3 (the other two then hit real 503s) |
+| Reliability | Nothing emailed without approval, including failed runs | 8/8 |
+| Cost | Gemini calls and tokens per completed workflow | 2 calls, about 3,430 tokens (2,630 in, 800 out), free tier |
+
+The main weakness this exposes is dependence on one free-tier model: the retry window is only a few seconds, so a longer spike in demand stops the run. It stops safely, but a production version needs longer backoff and a fallback model.
+
+The sample is small and from one day. To reproduce: `python evaluation/run_system_evaluation.py`.
+
 ### Verification status (16 December 2026)
 
 | Item | Status |

@@ -154,7 +154,7 @@ def prepare_report(state: ScreenerState) -> dict:
     return {"subject": subject, "report_body": body,
             "report_version_hash": report_generator.version_hash(state["recipient"], subject, body),
             "approval_status": "pending", "approved_version_hash": "", "human_feedback": "",
-            "stage": "report_ready"}
+            "approval_requested_at": approval_service.now(), "stage": "report_ready"}
 
 
 @traced
@@ -164,7 +164,7 @@ def human_approval(state: ScreenerState) -> dict:
     answer = interrupt({
         "recipient": state["recipient"], "subject": state["subject"], "body": state["report_body"],
         "version_hash": state["report_version_hash"], "critic_status": state["critic_status"],
-        "message": state.get("approval_message", ""),
+        "message": state.get("approval_message", ""), "requested_at": state.get("approval_requested_at", ""),
     })
     if not isinstance(answer, dict):
         return {"stage": "approval_invalid", "approval_message": "The response was not understood."}
@@ -178,10 +178,24 @@ def human_approval(state: ScreenerState) -> dict:
                 "approval_message": "That decision referred to a different version of the report. Please review this one."}
 
     if action == "approve":
+        # Time never approves anything. A late "approve" is refused and the human is asked again.
+        if approval_service.is_expired(state.get("approval_requested_at", "")):
+            approval_service.record_decision(thread_id, "expired", current, recipient)
+            log_event("approval_decision", decision="expired", version_hash=current)
+            return {"stage": "approval_invalid", "approval_requested_at": approval_service.now(),
+                    "approval_message": "This approval request had expired, so nothing was sent. "
+                                        "Please read the report again and approve it if it is still right."}
         timestamp = approval_service.record_decision(thread_id, "approve", current, recipient)
         log_event("approval_decision", decision="approve", version_hash=current)
         return {"stage": "approved", "approval_status": "approved", "approved_version_hash": current,
                 "approval_timestamp": timestamp, "approval_message": ""}
+
+    if action == "renew":
+        approval_service.record_decision(thread_id, "renew", current, recipient)
+        log_event("approval_decision", decision="renew", version_hash=current)
+        return {"stage": "approval_invalid", "approval_requested_at": approval_service.now(),
+                "approval_message": "The approval request was renewed. Nothing has been sent. "
+                                    "Please read the report again and approve it if it is still right."}
 
     if action == "reject":
         timestamp = approval_service.record_decision(thread_id, "reject", current, recipient, answer.get("feedback", ""))
@@ -222,7 +236,8 @@ def gmail_delivery(state: ScreenerState) -> dict:
         row = gmail_service.deliver_approved_report(state["thread_id"], state["recipient"], state["subject"],
                                                     state["report_body"], state.get("approved_version_hash", ""))
     except gmail_service.ApprovalRequired as exc:
-        return {"stage": "approval_invalid", "approval_message": str(exc), "approved_version_hash": ""}
+        return {"stage": "approval_invalid", "approval_message": str(exc), "approved_version_hash": "",
+                "approval_requested_at": approval_service.now()}
 
     log_event("delivery", status=row["status"], delivery_id=row["delivery_id"])
     update = {"delivery_id": row["delivery_id"], "email_status": row["status"], "message_id": row["message_id"],
@@ -231,6 +246,7 @@ def gmail_delivery(state: ScreenerState) -> dict:
         return {**update, "stage": "delivered"}
     if row["status"] == "failed":
         return {**update, "stage": "delivery_failed", "approved_version_hash": "",
+                "approval_requested_at": approval_service.now(),
                 "approval_message": f"The email was NOT sent: {row['error']} Fix the problem and approve again to retry, or reject."}
     return {**update, "stage": "delivery_uncertain",
             "errors": state.get("errors", []) + [f"Delivery result is uncertain: {row['error']}"]}

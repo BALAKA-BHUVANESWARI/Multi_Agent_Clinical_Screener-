@@ -39,6 +39,7 @@ class Settings:
     backoff_base_s: float
     max_critic_revisions: int
     max_human_revisions: int
+    approval_timeout_hours: float  # an approval request older than this must be renewed; 0 switches this off
     # Persistence and logs
     runtime_dir: Path
     traces_dir: Path
@@ -72,6 +73,7 @@ def get_settings() -> Settings:
         backoff_base_s=float(os.getenv("BACKOFF_BASE_S", "1.0")),
         max_critic_revisions=int(os.getenv("MAX_CRITIC_REVISIONS", "2")),
         max_human_revisions=int(os.getenv("MAX_HUMAN_REVISIONS", "3")),
+        approval_timeout_hours=float(os.getenv("APPROVAL_TIMEOUT_HOURS", "24")),
         runtime_dir=_path("RUNTIME_DIR", "data/runtime"),
         traces_dir=_path("TRACES_DIR", "traces"),
         gmail_credentials_path=_path("GMAIL_CREDENTIALS_PATH", "secrets/credentials.json"),

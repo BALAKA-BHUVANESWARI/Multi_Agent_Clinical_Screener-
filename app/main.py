@@ -79,6 +79,10 @@ def show_approval_request(request: dict, run_id: str) -> None:
     print(f"Subject:       {request['subject']}")
     print(f"Critic status: {request['critic_status']}")
     print(f"Version:       {request['version_hash'][:16]}")
+    deadline = approval_service.expires_at(request.get("requested_at", ""))
+    if deadline:
+        label = "Expired:" if approval_service.is_expired(request["requested_at"]) else "Approve by:"
+        print(f"{label:15}{deadline:%d %B %Y, %H:%M} UTC")
     print("-" * 72)
     print(request["body"])
     print("-" * 72)
@@ -94,7 +98,12 @@ def approval_loop(workflow: Workflow, run_id: str) -> int:
             return 0 if state.get("final_status") in ("sent", "rejected") else 1
 
         show_approval_request(request, run_id)
-        print("\n  1) APPROVE          send exactly this version to the recipient above")
+        expired = approval_service.is_expired(request.get("requested_at", ""))
+        if expired:
+            print("\nThis approval request has expired. Nothing can be sent until you read the report again and renew it.")
+            print("\n  1) RENEW            ask me for approval again (sends nothing)")
+        else:
+            print("\n  1) APPROVE          send exactly this version to the recipient above")
         print("  2) REJECT           send nothing")
         print("  3) REQUEST CHANGES  revise the report, then ask again")
         print("  4) Change recipient (requires a new approval)")
@@ -103,7 +112,7 @@ def approval_loop(workflow: Workflow, run_id: str) -> int:
             choice = input("Your decision: ").strip().lower()
             feedback = recipient = ""
             if choice == "1":
-                action = "approve"
+                action = "renew" if expired else "approve"
             elif choice == "2":
                 action = "reject"
             elif choice == "3":
@@ -164,7 +173,12 @@ def main() -> int:
         if args.command == "runs":
             for run_id in workflow.list_runs():
                 state, request = workflow.snapshot(run_id)
-                status = "waiting for approval" if request else state.get("final_status") or "interrupted"
+                if request and approval_service.is_expired(request.get("requested_at", "")):
+                    status = "approval expired"
+                elif request:
+                    status = "waiting for approval"
+                else:
+                    status = state.get("final_status") or "interrupted"
                 print(f"{run_id}  {status:22}  {state.get('research_question', '')[:80]}")
             return 0
 

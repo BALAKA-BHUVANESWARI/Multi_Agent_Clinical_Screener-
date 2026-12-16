@@ -14,6 +14,7 @@ import streamlit as st  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.main import STEP_LABELS  # noqa: E402
 from app.orchestration.runner import Workflow  # noqa: E402
+from app.services import approval_service  # noqa: E402
 
 PAGES = ["1. Research question", "2. Retrieval status", "3. Screening results", "4. Evidence report",
          "5. Critic review", "6. Human approval", "7. Delivery status"]
@@ -167,6 +168,14 @@ def page_approval(state: dict, request, run_id: str) -> None:
         return
     if request.get("message"):
         st.warning(request["message"])
+    requested_at = request.get("requested_at", "")
+    expired = approval_service.is_expired(requested_at)
+    deadline = approval_service.expires_at(requested_at)
+    if expired:
+        st.error(f"This approval request expired on {deadline:%d %B %Y at %H:%M} UTC. Nothing has been sent, and nothing "
+                 "will be sent automatically. Read the report again, then renew the request to approve it.")
+    elif deadline:
+        st.caption(f"This approval request expires on {deadline:%d %B %Y at %H:%M} UTC. After that it has to be renewed.")
     st.markdown("**Recipient**")
     st.code(request["recipient"], language=None)
     st.markdown("**Subject**")
@@ -178,7 +187,10 @@ def page_approval(state: dict, request, run_id: str) -> None:
 
     version = request["version_hash"]
     approve, reject = st.columns(2)
-    if approve.button("APPROVE and send", type="primary", width="stretch"):
+    if expired:  # its own action, so a button labelled "Renew" can never send an email
+        if approve.button("Renew approval request", type="primary", width="stretch"):
+            decide(run_id, "renew", version)
+    elif approve.button("APPROVE and send", type="primary", width="stretch"):
         decide(run_id, "approve", version)
     if reject.button("REJECT (send nothing)", width="stretch"):
         decide(run_id, "reject", version)
@@ -235,6 +247,10 @@ def main() -> None:
             current = st.session_state.get("run_id")
             index = runs.index(current) if current in runs else 0
             st.session_state.run_id = st.sidebar.selectbox("Run", runs, index=index)
+        waiting = [pending for _, pending in map(wf.snapshot, runs) if pending]
+        if waiting:
+            late = sum(approval_service.is_expired(p.get("requested_at", "")) for p in waiting)
+            st.sidebar.warning(f"Reports waiting for your approval: {len(waiting)}" + (f" ({late} expired)" if late else ""))
         run_id = st.session_state.get("run_id")
         state, request = wf.snapshot(run_id) if run_id else ({}, None)
 

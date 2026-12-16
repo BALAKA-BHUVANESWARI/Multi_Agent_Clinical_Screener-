@@ -40,6 +40,7 @@ class ScreenerState(TypedDict, total=False):
     approved_version_hash: str
     approval_timestamp: str
     approval_message: str
+    approval_requested_at: str            # when the human was last asked; the time limit counts from here
     human_feedback: str
     human_revision_count: int
 

@@ -122,6 +122,11 @@ def deliver_approved_report(thread_id: str, recipient: str, subject: str, body: 
         raise ApprovalRequired("This recipient, subject and report version have not been approved by a human.")
     if not approval_service.is_valid_email(recipient):
         raise ApprovalRequired("The recipient is not a valid email address.")
+    previous = approval_service.find_delivery(thread_id, current_hash)
+    would_send = previous is None or previous["status"] == "failed"
+    if would_send and approval_service.approval_is_stale(thread_id):
+        raise ApprovalRequired("The approval for this report has expired, so nothing was sent. "
+                               "Please read the report again and approve it if it is still right.")
 
     may_send, row = approval_service.claim_delivery(thread_id, current_hash, recipient)
     if not may_send:

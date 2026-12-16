@@ -4,7 +4,7 @@ import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterator, List, Optional, Tuple
 
 from app.config import get_settings
@@ -33,8 +33,25 @@ CREATE TABLE IF NOT EXISTS deliveries (
 """
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return _utcnow().isoformat(timespec="seconds")
+
+
+def expires_at(timestamp: str) -> Optional[datetime]:
+    """When a request or approval made at `timestamp` expires. None if there is no time limit."""
+    hours = get_settings().approval_timeout_hours
+    if hours <= 0 or not timestamp:
+        return None
+    return datetime.fromisoformat(timestamp) + timedelta(hours=hours)
+
+
+def is_expired(timestamp: str) -> bool:
+    deadline = expires_at(timestamp)
+    return deadline is not None and _utcnow() > deadline
 
 
 def is_valid_email(address: str) -> bool:
@@ -73,6 +90,22 @@ def is_approved(thread_id: str, version_hash: str) -> bool:
             "SELECT decision, version_hash FROM approvals WHERE thread_id = ? ORDER BY id DESC LIMIT 1", (thread_id,)
         ).fetchone()
     return bool(row) and row["decision"] == "approve" and row["version_hash"] == version_hash
+
+
+def approval_is_stale(thread_id: str) -> bool:
+    """True if the most recent human decision for this run is older than the time limit."""
+    with connect() as db:
+        row = db.execute(
+            "SELECT decided_at FROM approvals WHERE thread_id = ? ORDER BY id DESC LIMIT 1", (thread_id,)
+        ).fetchone()
+    return bool(row) and is_expired(row["decided_at"])
+
+
+def find_delivery(thread_id: str, version_hash: str) -> Optional[dict]:
+    with connect() as db:
+        row = db.execute("SELECT * FROM deliveries WHERE thread_id = ? AND version_hash = ?",
+                         (thread_id, version_hash)).fetchone()
+    return dict(row) if row else None
 
 
 def decisions_for(thread_id: str) -> List[dict]:

@@ -2,6 +2,7 @@
 
 import ast
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -226,6 +227,94 @@ def test_agents_cannot_reach_gmail():
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 names = [a.name for a in node.names] + [getattr(node, "module", "") or ""]
                 assert not any("gmail" in n.lower() or "google" in n.lower() for n in names), path.name
+
+
+# ------------------- approval time limit: a late approval is refused, time never approves
+
+@pytest.fixture
+def wait(monkeypatch):
+    """wait(hours) moves the approval clock forward."""
+    def move(hours):
+        later = datetime.now(timezone.utc) + timedelta(hours=hours)
+        monkeypatch.setattr(approval_service, "_utcnow", lambda: later)
+    return move
+
+
+def test_waiting_never_approves_or_sends_by_itself(workflow, paused, wait, sent_emails):
+    run_id, _ = paused
+    wait(24 * 30)
+    workflow.continue_interrupted(run_id)
+    state, pending = workflow.snapshot(run_id)
+    assert pending is not None and state["approval_status"] == "pending"
+    assert approval_service.decisions_for(run_id) == [] and sent_emails == []
+
+
+def test_approval_within_the_time_limit_is_accepted(workflow, paused, wait, sent_emails):
+    run_id, request = paused
+    wait(23)
+    workflow.decide(run_id, "approve", request["version_hash"])
+    assert len(sent_emails) == 1
+
+
+def test_approval_after_the_time_limit_is_refused_and_asked_again(workflow, paused, wait, sent_emails):
+    run_id, request = paused
+    wait(25)
+    workflow.decide(run_id, "approve", request["version_hash"])
+    _, pending = workflow.snapshot(run_id)
+    assert sent_emails == []
+    assert pending and "had expired, so nothing was sent" in pending["message"]
+    assert [d["decision"] for d in approval_service.decisions_for(run_id)] == ["expired"]
+
+    workflow.decide(run_id, "approve", pending["version_hash"])  # the fresh approval
+    assert len(sent_emails) == 1
+
+
+def test_renewing_restarts_the_clock_and_sends_nothing(workflow, paused, wait, sent_emails):
+    run_id, request = paused
+    wait(25)
+    assert approval_service.is_expired(request["requested_at"])
+    workflow.decide(run_id, "renew", request["version_hash"])
+    _, pending = workflow.snapshot(run_id)
+    assert sent_emails == []
+    assert pending and not approval_service.is_expired(pending["requested_at"])
+
+
+def test_an_expired_request_can_still_be_rejected(workflow, paused, wait, sent_emails):
+    run_id, request = paused
+    wait(25)
+    workflow.decide(run_id, "reject", request["version_hash"])
+    state, _ = workflow.snapshot(run_id)
+    assert state["final_status"] == "rejected" and sent_emails == []
+
+
+def test_a_changed_report_gets_a_new_time_window(workflow, paused, wait, sent_emails):
+    run_id, request = paused
+    wait(25)
+    workflow.decide(run_id, "change_recipient", request["version_hash"], recipient="other@example.com")
+    _, updated = workflow.snapshot(run_id)
+    assert not approval_service.is_expired(updated["requested_at"])
+
+
+def test_the_time_limit_can_be_switched_off(workflow, paused, wait, sent_emails, monkeypatch):
+    monkeypatch.setenv("APPROVAL_TIMEOUT_HOURS", "0")
+    run_id, request = paused
+    wait(1000)
+    workflow.decide(run_id, "approve", request["version_hash"])
+    assert len(sent_emails) == 1
+
+
+def test_service_refuses_to_send_on_an_old_approval(approved, wait, sent_emails):
+    wait(25)
+    with pytest.raises(gmail_service.ApprovalRequired, match="has expired"):
+        approved()
+    assert sent_emails == []
+
+
+def test_a_report_already_sent_is_still_reported_as_sent_later(approved, wait, sent_emails):
+    assert approved()["status"] == "sent"
+    wait(25)
+    assert approved()["status"] == "sent"
+    assert len(sent_emails) == 1
 
 
 # ------------------------------- real delivery: only when explicitly requested

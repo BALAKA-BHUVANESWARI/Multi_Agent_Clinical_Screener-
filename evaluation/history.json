@@ -41,5 +41,28 @@
     "retrieval_questions": null,
     "median_seconds": 20.4,
     "tokens_per_run": 5407
+  },
+  {
+    "date": "2026-12-16T15:11:45+00:00",
+    "label": "Current version",
+    "commit": "2ed6514",
+    "model": "gemini-3.5-flash-lite",
+    "backup_models": [
+      "gemini-3.1-flash-lite",
+      "gemini-3.6-flash"
+    ],
+    "prompts": "60d7def",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "top_k": 8,
+    "runs": 5,
+    "reports": 5,
+    "screening_right": 5,
+    "event_counts_right": 5,
+    "numbers_checked": 135,
+    "numbers_unsupported": 0,
+    "retrieval_hits": 8,
+    "retrieval_questions": 8,
+    "median_seconds": 17.5,
+    "tokens_per_run": 3447
   }
 ]

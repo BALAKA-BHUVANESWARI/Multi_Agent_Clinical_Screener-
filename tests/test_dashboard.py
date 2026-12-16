@@ -88,6 +88,14 @@ def test_time_per_step_is_the_median_over_runs():
     assert metrics.step_times(traces) == [{"step": "Summarizer agent", "seconds": 4.0}, {"step": "Critic agent", "seconds": 1.0}]
 
 
+def test_runs_without_a_pubmed_search_do_not_count_towards_its_time():
+    step = {"event": "node", "name": "pubmed_retrieval", "status": "ok"}
+    off = [{**step, "duration_ms": 1}]
+    on = [call("pubmed.esearch.fcgi", "ok"), {**step, "duration_ms": 4000}]
+    assert metrics.step_times([off, off, on]) == [{"step": "Search: PubMed", "seconds": 4.0}]
+    assert metrics.step_times([off]) == []
+
+
 def test_usage_per_model():
     def answer(model, ms, tokens):
         return {**call("gemini.generate_content", "ok", ms), "model": model, "prompt_tokens": tokens, "output_tokens": 10}
@@ -210,6 +218,24 @@ def test_human_intervention_counts_rejections_and_change_requests(workflow, fake
     assert data["human"] == {"reviewed": 2, "intervened": 1}
     assert data["answers"] == {"runs": 3, "correct": 42, "total": 42}
     assert data["hallucinations"]["reports"] == 3 and data["hallucinations"]["unsupported"] == 0
+
+
+@pytest.mark.parametrize("with_runs", [False, True])
+def test_the_dashboard_page_renders(workflow, fake_llm, fake_retrieval, sent_emails, monkeypatch, with_runs):
+    from streamlit.testing.v1 import AppTest
+
+    if with_runs:
+        workflow.start(QUESTION, RECIPIENT)
+    monkeypatch.setattr(system_stats, "SAMPLE_SECONDS", 0.01)
+    app = AppTest.from_file(str(quality.DATASET_PATH.parents[1] / "app" / "ui.py"), default_timeout=90)
+    app.session_state["page"] = "8. Dashboard"
+    app.run()
+    assert not app.exception
+    assert [tab.label for tab in app.tabs] == ["Infrastructure", "AI", "Agents", "Evaluation", "Technologies"]
+    labels = {tile.label for tile in app.metric}
+    assert {"CPU usage", "Hallucination rate", "Answer correctness", "Cost per request"} <= labels
+    assert ("Tool-call success rate" in labels) == with_runs
+    assert sent_emails == []
 
 
 def test_cpu_and_memory_readings_are_sensible_or_absent():

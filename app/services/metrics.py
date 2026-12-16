@@ -130,8 +130,11 @@ def step_times(traces: List[List[dict]]) -> List[dict]:
     per_step: Dict[str, List[float]] = {}
     for events in traces:
         totals: Dict[str, float] = {}
+        searched_pubmed = any(e["event"] == "tool_call" and str(e.get("name", "")).startswith("pubmed.") for e in events)
         for e in events:
             if e["event"] == "node" and e["status"] == "ok" and e["name"] in STEPS:
+                if e["name"] == "pubmed_retrieval" and not searched_pubmed:
+                    continue  # switched off (or answered from the cache), so there was nothing to time
                 totals[e["name"]] = totals.get(e["name"], 0) + e["duration_ms"] / 1000
         for name, seconds in totals.items():
             per_step.setdefault(name, []).append(seconds)

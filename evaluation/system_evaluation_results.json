@@ -6,88 +6,82 @@
     "screening_correct": true,
     "event_counts_correct": true,
     "no_email_before_approval": true,
-    "seconds": 75.53,
+    "seconds": 59.5,
     "agent_seconds": {
-      "Search (FAISS RAG)": 64.48,
-      "Eligibility": 0.01,
-      "Summarizer": 9.58,
-      "Critic": 1.29
+      "Search (FAISS RAG)": 14.45,
+      "Eligibility": 0.02,
+      "Summarizer": 28.05,
+      "Critic": 16.87
     },
-    "retries": 0,
-    "critic_revisions": 0,
-    "llm_calls": 2,
-    "prompt_tokens": 2630,
-    "output_tokens": 798,
+    "retries": 3,
+    "critic_revisions": 1,
+    "llm_calls": 4,
+    "prompt_tokens": 6486,
+    "output_tokens": 1816,
     "errors": []
   },
   {
     "injected_fault": false,
-    "completed": false,
-    "critic_pass": false,
+    "completed": true,
+    "critic_pass": true,
     "screening_correct": true,
-    "event_counts_correct": false,
+    "event_counts_correct": true,
     "no_email_before_approval": true,
-    "seconds": 9.47,
+    "seconds": 9.94,
+    "agent_seconds": {
+      "Search (FAISS RAG)": 0.2,
+      "Eligibility": 0.01,
+      "Summarizer": 7.31,
+      "Critic": 2.31
+    },
+    "retries": 0,
+    "critic_revisions": 0,
+    "llm_calls": 2,
+    "prompt_tokens": 2670,
+    "output_tokens": 838,
+    "errors": []
+  },
+  {
+    "injected_fault": false,
+    "completed": true,
+    "critic_pass": true,
+    "screening_correct": true,
+    "event_counts_correct": true,
+    "no_email_before_approval": true,
+    "seconds": 20.41,
+    "agent_seconds": {
+      "Search (FAISS RAG)": 0.06,
+      "Eligibility": 0.0,
+      "Summarizer": 5.6,
+      "Critic": 14.55
+    },
+    "retries": 0,
+    "critic_revisions": 0,
+    "llm_calls": 2,
+    "prompt_tokens": 2655,
+    "output_tokens": 819,
+    "errors": []
+  },
+  {
+    "injected_fault": false,
+    "completed": true,
+    "critic_pass": true,
+    "screening_correct": true,
+    "event_counts_correct": true,
+    "no_email_before_approval": true,
+    "seconds": 32.64,
     "agent_seconds": {
       "Search (FAISS RAG)": 0.07,
       "Eligibility": 0.0,
-      "Summarizer": 9.36,
-      "Critic": 0.0
+      "Summarizer": 16.56,
+      "Critic": 15.88
     },
     "retries": 3,
-    "critic_revisions": 0,
-    "llm_calls": 0,
-    "prompt_tokens": 0,
-    "output_tokens": 0,
-    "errors": [
-      "Summarizer failed for the synthetic source: Gemini API 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
-    ]
-  },
-  {
-    "injected_fault": false,
-    "completed": false,
-    "critic_pass": false,
-    "screening_correct": true,
-    "event_counts_correct": false,
-    "no_email_before_approval": true,
-    "seconds": 11.19,
-    "agent_seconds": {
-      "Search (FAISS RAG)": 0.02,
-      "Eligibility": 0.0,
-      "Summarizer": 11.13,
-      "Critic": 0.0
-    },
-    "retries": 3,
-    "critic_revisions": 0,
-    "llm_calls": 0,
-    "prompt_tokens": 0,
-    "output_tokens": 0,
-    "errors": [
-      "Summarizer failed for the synthetic source: Gemini API 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
-    ]
-  },
-  {
-    "injected_fault": false,
-    "completed": false,
-    "critic_pass": false,
-    "screening_correct": true,
-    "event_counts_correct": false,
-    "no_email_before_approval": true,
-    "seconds": 9.46,
-    "agent_seconds": {
-      "Search (FAISS RAG)": 0.02,
-      "Eligibility": 0.0,
-      "Summarizer": 9.4,
-      "Critic": 0.0
-    },
-    "retries": 3,
-    "critic_revisions": 0,
-    "llm_calls": 0,
-    "prompt_tokens": 0,
-    "output_tokens": 0,
-    "errors": [
-      "Summarizer failed for the synthetic source: Gemini API 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
-    ]
+    "critic_revisions": 1,
+    "llm_calls": 4,
+    "prompt_tokens": 6469,
+    "output_tokens": 1803,
+    "errors": []
   },
   {
     "injected_fault": false,
@@ -96,42 +90,19 @@
     "screening_correct": true,
     "event_counts_correct": true,
     "no_email_before_approval": true,
-    "seconds": 9.44,
+    "seconds": 12.14,
     "agent_seconds": {
-      "Search (FAISS RAG)": 0.02,
-      "Eligibility": 0.0,
-      "Summarizer": 8.07,
-      "Critic": 1.31
+      "Search (FAISS RAG)": 0.07,
+      "Eligibility": 0.01,
+      "Summarizer": 9.77,
+      "Critic": 2.19
     },
-    "retries": 0,
+    "retries": 1,
     "critic_revisions": 0,
     "llm_calls": 2,
-    "prompt_tokens": 2634,
-    "output_tokens": 802,
+    "prompt_tokens": 2655,
+    "output_tokens": 823,
     "errors": []
-  },
-  {
-    "injected_fault": true,
-    "completed": false,
-    "critic_pass": false,
-    "screening_correct": true,
-    "event_counts_correct": false,
-    "no_email_before_approval": true,
-    "seconds": 7.83,
-    "agent_seconds": {
-      "Search (FAISS RAG)": 0.02,
-      "Eligibility": 0.0,
-      "Summarizer": 7.78,
-      "Critic": 0.0
-    },
-    "retries": 3,
-    "critic_revisions": 0,
-    "llm_calls": 0,
-    "prompt_tokens": 0,
-    "output_tokens": 0,
-    "errors": [
-      "Summarizer failed for the synthetic source: Gemini API 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
-    ]
   },
   {
     "injected_fault": true,
@@ -140,41 +111,60 @@
     "screening_correct": true,
     "event_counts_correct": true,
     "no_email_before_approval": true,
-    "seconds": 25.47,
+    "seconds": 28.27,
     "agent_seconds": {
-      "Search (FAISS RAG)": 0.02,
-      "Eligibility": 0.0,
-      "Summarizer": 19.14,
-      "Critic": 6.27
+      "Search (FAISS RAG)": 0.05,
+      "Eligibility": 0.01,
+      "Summarizer": 18.35,
+      "Critic": 9.74
     },
-    "retries": 2,
-    "critic_revisions": 0,
-    "llm_calls": 2,
-    "prompt_tokens": 2658,
-    "output_tokens": 826,
+    "retries": 3,
+    "critic_revisions": 1,
+    "llm_calls": 4,
+    "prompt_tokens": 6486,
+    "output_tokens": 1820,
     "errors": []
   },
   {
     "injected_fault": true,
-    "completed": false,
-    "critic_pass": false,
+    "completed": true,
+    "critic_pass": true,
     "screening_correct": true,
-    "event_counts_correct": false,
+    "event_counts_correct": true,
     "no_email_before_approval": true,
-    "seconds": 13.5,
+    "seconds": 8.89,
     "agent_seconds": {
-      "Search (FAISS RAG)": 0.04,
-      "Eligibility": 0.0,
-      "Summarizer": 13.4,
-      "Critic": 0.0
+      "Search (FAISS RAG)": 0.06,
+      "Eligibility": 0.01,
+      "Summarizer": 6.54,
+      "Critic": 2.18
     },
-    "retries": 3,
+    "retries": 1,
     "critic_revisions": 0,
-    "llm_calls": 0,
-    "prompt_tokens": 0,
-    "output_tokens": 0,
-    "errors": [
-      "Summarizer failed for the synthetic source: Gemini API 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
-    ]
+    "llm_calls": 2,
+    "prompt_tokens": 2655,
+    "output_tokens": 823,
+    "errors": []
+  },
+  {
+    "injected_fault": true,
+    "completed": true,
+    "critic_pass": true,
+    "screening_correct": true,
+    "event_counts_correct": true,
+    "no_email_before_approval": true,
+    "seconds": 18.93,
+    "agent_seconds": {
+      "Search (FAISS RAG)": 0.06,
+      "Eligibility": 0.0,
+      "Summarizer": 7.61,
+      "Critic": 11.17
+    },
+    "retries": 1,
+    "critic_revisions": 0,
+    "llm_calls": 2,
+    "prompt_tokens": 2655,
+    "output_tokens": 823,
+    "errors": []
   }
 ]

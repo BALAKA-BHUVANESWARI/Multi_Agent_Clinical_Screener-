@@ -22,6 +22,7 @@ class Settings:
     llm_provider: str          # "gemini" or "offline" (no LLM, extractive output)
     gemini_api_key: str
     gemini_model: str
+    gemini_fallback_models: tuple  # tried in turn when gemini_model is busy or times out
     llm_timeout_s: float
     # PubMed
     ncbi_api_key: str
@@ -52,6 +53,11 @@ def get_settings() -> Settings:
         llm_provider=os.getenv("LLM_PROVIDER", "gemini").strip().lower(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
+        gemini_fallback_models=tuple(
+            name.strip() for name in
+            os.getenv("GEMINI_FALLBACK_MODELS", "gemini-3.1-flash-lite,gemini-3.6-flash").split(",")
+            if name.strip()
+        ),
         llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "60")),
         ncbi_api_key=os.getenv("NCBI_API_KEY", "").strip(),
         pubmed_timeout_s=float(os.getenv("PUBMED_TIMEOUT_S", "20")),

@@ -12,6 +12,7 @@ from app.services.observability import log_event
 from app.services.retry import PermanentError, TransientError, with_retries
 
 T = TypeVar("T", bound=BaseModel)
+MAX_BACKOFF_S = 10.0
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
 
 
@@ -51,7 +52,7 @@ def response_schema_for(schema: Type[BaseModel]) -> dict:
     return clean(schema.model_json_schema())
 
 
-def _call_gemini(system: str, user: str, schema: Type[BaseModel]) -> str:
+def _call_gemini(system: str, user: str, schema: Type[BaseModel], model: str) -> str:
     from google import genai
     from google.genai import errors, types
 
@@ -64,7 +65,7 @@ def _call_gemini(system: str, user: str, schema: Type[BaseModel]) -> str:
     start = time.perf_counter()
     try:
         response = client.models.generate_content(
-            model=settings.gemini_model,
+            model=model,
             contents=user,
             config=types.GenerateContentConfig(
                 system_instruction=system,
@@ -84,7 +85,7 @@ def _call_gemini(system: str, user: str, schema: Type[BaseModel]) -> str:
 
     usage = response.usage_metadata
     log_event(
-        "tool_call", name="gemini.generate_content", model=settings.gemini_model,
+        "tool_call", name="gemini.generate_content", model=model,
         schema=schema.__name__, duration_ms=round((time.perf_counter() - start) * 1000),
         prompt_tokens=getattr(usage, "prompt_token_count", None),
         output_tokens=getattr(usage, "candidates_token_count", None),
@@ -100,8 +101,19 @@ def generate_structured(system: str, user: str, schema: Type[T]) -> T:
             "GEMINI_API_KEY is not set. Add it to the .env file, or set LLM_PROVIDER=offline."
         )
 
+    # Attempts rotate through the models (primary, backup 1, backup 2, primary, ...), so a model
+    # that is overloaded is left after one failure. Each model gets `max_retries` attempts.
+    models = list(dict.fromkeys([settings.gemini_model, *settings.gemini_fallback_models]))
+    rotation = iter(models * settings.max_retries)
+
     def attempt() -> T:
-        raw = _call_gemini(system, user, schema)
+        model = next(rotation)
+        try:
+            raw = _call_gemini(system, user, schema, model)
+        except PermanentError as exc:
+            if model == settings.gemini_model:
+                raise  # bad key or bad request: no point in trying anything else
+            raise TransientError(f"Backup model {model} is unusable: {exc}") from exc
         try:
             return schema.model_validate_json(raw)
         except ValidationError as exc:
@@ -110,7 +122,8 @@ def generate_structured(system: str, user: str, schema: Type[T]) -> T:
             ) from exc
 
     try:
-        return with_retries(attempt, name="llm", max_retries=settings.max_retries,
-                            backoff_base_s=settings.backoff_base_s * 2)
+        return with_retries(attempt, name="llm", max_retries=settings.max_retries * len(models),
+                            backoff_base_s=settings.backoff_base_s * 2,
+                            sleep=lambda seconds: time.sleep(min(seconds, MAX_BACKOFF_S)))
     except (TransientError, PermanentError) as exc:
         raise LLMError(str(exc)) from exc

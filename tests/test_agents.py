@@ -261,3 +261,53 @@ def test_fail_when_semantic_check_cannot_run(fake_llm, synthetic_records, decisi
     result = review(synthetic_records, decisions, draft)
     assert result.status == "FAIL"
     assert result.issues[-1].check == "critic_unavailable"
+
+
+# ------------------------------------------------------------ model fallback
+
+def scripted_models(monkeypatch, behaviour):
+    """behaviour maps a model name to an exception to raise, or to None for a valid answer."""
+    monkeypatch.setenv("GEMINI_MODEL", "primary")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", "backup-one, backup-two")
+    tried = []
+
+    def call(system, user, schema, model):
+        tried.append(model)
+        if behaviour[model] is not None:
+            raise behaviour[model]
+        return good_summary().model_dump_json()
+
+    monkeypatch.setattr(llm, "_call_gemini", call)
+    return tried
+
+
+def test_busy_primary_model_falls_back_to_the_next_model(monkeypatch):
+    from app.services.retry import TransientError
+    tried = scripted_models(monkeypatch, {"primary": TransientError("503"), "backup-one": None, "backup-two": None})
+    assert llm.generate_structured("system", "user", SummaryOutput) == good_summary()
+    assert tried == ["primary", "backup-one"]
+
+
+def test_retired_backup_model_is_skipped(monkeypatch):
+    from app.services.retry import PermanentError, TransientError
+    tried = scripted_models(monkeypatch, {
+        "primary": TransientError("503"), "backup-one": PermanentError("404 not found"), "backup-two": None})
+    llm.generate_structured("system", "user", SummaryOutput)
+    assert tried == ["primary", "backup-one", "backup-two"]
+
+
+def test_all_models_busy_stops_after_a_bounded_number_of_attempts(monkeypatch):
+    from app.services.retry import TransientError
+    busy = TransientError("503")
+    tried = scripted_models(monkeypatch, {"primary": busy, "backup-one": busy, "backup-two": busy})
+    with pytest.raises(llm.LLMError):
+        llm.generate_structured("system", "user", SummaryOutput)
+    assert tried == ["primary", "backup-one", "backup-two"] * 3
+
+
+def test_bad_key_on_primary_model_does_not_try_the_backups(monkeypatch):
+    from app.services.retry import PermanentError
+    tried = scripted_models(monkeypatch, {"primary": PermanentError("401"), "backup-one": None, "backup-two": None})
+    with pytest.raises(llm.LLMError, match="401"):
+        llm.generate_structured("system", "user", SummaryOutput)
+    assert tried == ["primary"]

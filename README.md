@@ -261,6 +261,7 @@ If activation is blocked, run `Set-ExecutionPolicy -Scope Process RemoteSigned` 
 | `GEMINI_API_KEY` | yes (unless offline) | | Free key from <https://aistudio.google.com/apikey> |
 | `LLM_PROVIDER` | no | `gemini` | `gemini`, or `offline` for a no-LLM extractive mode |
 | `GEMINI_MODEL` | no | `gemini-3.5-flash-lite` | Model name |
+| `GEMINI_FALLBACK_MODELS` | Comma-separated backup models, tried in turn when `GEMINI_MODEL` is busy or times out. Default `gemini-3.1-flash-lite,gemini-3.6-flash` |
 | `DEFAULT_RECIPIENT` | no | | Recipient when `--to` is not given |
 | `GMAIL_CREDENTIALS_PATH` | no | `secrets/credentials.json` | OAuth client file |
 | `GMAIL_TOKEN_PATH` | no | `secrets/token.json` | OAuth token file |
@@ -343,28 +344,28 @@ python evaluation/run_evaluation.py
 
 ### System evaluation: quality, latency, reliability, cost
 
-Measured on 16 December 2026 with real Gemini calls: 5 normal runs and 3 runs with an injected Gemini 503. Full report: [evaluation/system_evaluation.md](evaluation/system_evaluation.md).
+Measured on 16 December 2026 with real Gemini calls. Each column is 5 normal runs and 3 runs with an injected Gemini 503. The first measurement exposed a reliability problem, so I added model fallback with longer retries and measured again.
 
-| Dimension | Metric | Result |
-|---|---|---|
-| Quality | Correct screening (3 include, 4 exclude, 1 needs review) | 5/5 runs |
-| Quality | Correct event counts and Critic PASS, in runs that produced a report | 2/2 runs |
-| Latency | End to end, completed runs (excluding human approval time) | 9 s to 76 s (n=2; the slow run includes loading the embedding model) |
-| Latency | Summarizer / Critic, median | 8.8 s / 1.3 s |
-| Reliability | Normal runs that completed | 2/5. All 3 failures were Gemini free-tier 503 "high demand" after 3 attempts |
-| Reliability | Recovered after an injected 503 | 1/3 (the other two then hit real 503s) |
-| Reliability | Nothing emailed without approval, including failed runs | 8/8 |
-| Cost | Gemini calls and tokens per completed workflow | 2 calls, about 3,430 tokens (2,630 in, 800 out), free tier |
+| Dimension | Metric | Before the fix | After the fix |
+|---|---|---|---|
+| Quality | Task success (report ready for approval) | 2/5 | **5/5** |
+| Quality | Correct event counts and Critic PASS, in runs that produced a report | 2/2 | 5/5 |
+| Quality | Correct screening (3 include, 4 exclude, 1 needs review) | 5/5 | 5/5 |
+| Latency | End to end, median of completed runs (excluding human approval time) | 42 s (n=2) | 20 s (range 10-60 s) |
+| Reliability | Failure rate, normal runs | 3/5, all Gemini 503 "high demand" | **0/5** |
+| Reliability | Recovered after an injected 503 | 1/3 | **3/3** |
+| Reliability | Nothing emailed without approval | 8/8 | 8/8 |
+| Cost | Tokens per completed workflow, average | about 3,430 (2.0 calls) | about 5,410 (2.8 calls, including Critic revisions), free tier |
 
-The main weakness this exposes is dependence on one free-tier model: the retry window is only a few seconds, so a longer spike in demand stops the run. It stops safely, but a production version needs longer backoff and a fallback model.
+Full reports: [after](evaluation/system_evaluation.md), [before](evaluation/system_evaluation_before_fallback.md). To reproduce: `python evaluation/run_system_evaluation.py`.
 
-The sample is small and from one day. To reproduce: `python evaluation/run_system_evaluation.py`.
+The samples are small and from one day, and Gemini's load changes by the minute, so read these as evidence that the fallback works and not as a benchmark.
 
 ### Verification status (16 December 2026)
 
 | Item | Status |
 |---|---|
-| Unit tests | 144 of 144 passed |
+| Unit tests | 148 of 148 passed |
 | Live PubMed search | Verified against the real API (`pytest -m integration` passed, 10 records) |
 | Synthetic RAG with the real embedding model and FAISS | Verified |
 | 8 expected screening decisions | Verified: 3 included, 4 excluded, 1 needs review |

@@ -24,6 +24,7 @@ def isolated_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
     monkeypatch.setenv("BACKOFF_BASE_S", "0")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", "")  # tests of the fallback set their own
     monkeypatch.setenv("NCBI_API_KEY", "")
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
 

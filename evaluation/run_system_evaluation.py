@@ -166,7 +166,7 @@ def render(results: list, model: str) -> str:
         "",
         "- Small sample, one question, one machine, one day. They show how the system behaves; they are not a benchmark.",
         "- Live PubMed is excluded so that the input is identical in every run.",
-        "- Recovery is measured for a single transient failure. A long outage exhausts the 3 attempts and the run stops safely. The injected failure uses up one of those 3 attempts, so real 503s in the same run also count against it.",
+        "- Recovery is measured for a single transient failure. Failed calls rotate through the configured backup models, 3 attempts per model. If every model stays unavailable, the run stops safely.",
         "",
     ]
     return "\n".join(lines)

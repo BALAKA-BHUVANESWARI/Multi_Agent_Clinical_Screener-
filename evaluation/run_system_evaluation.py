@@ -63,7 +63,7 @@ def run_once(workflow, traces_dir: Path, inject_fault: bool) -> dict:
     state, approval_request = workflow.snapshot(run_id)
     events = [json.loads(line) for line in
               (traces_dir / f"{run_id}.jsonl").read_text(encoding="utf-8").splitlines()]
-    calls = [e for e in events if e.get("name") == "gemini.generate_content"]
+    calls = [e for e in events if e.get("name") == "gemini.generate_content" and e.get("status", "ok") == "ok"]
     node_seconds = {label: 0.0 for label in AGENT_NODES.values()}
     for e in events:
         if e["event"] == "node" and e.get("name") in AGENT_NODES:

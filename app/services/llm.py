@@ -83,6 +83,11 @@ def _call_gemini(system: str, user: str, schema: Type[BaseModel], model: str) ->
         http_options=types.HttpOptions(timeout=int(settings.llm_timeout_s * 1000), api_version="v1beta"),
     )
     start = time.perf_counter()
+
+    def log_call(status: str, **fields) -> None:
+        log_event("tool_call", name="gemini.generate_content", status=status, model=model, schema=schema.__name__,
+                  duration_ms=round((time.perf_counter() - start) * 1000), **fields)
+
     try:
         response = client.models.generate_content(
             model=model,
@@ -95,21 +100,19 @@ def _call_gemini(system: str, user: str, schema: Type[BaseModel], model: str) ->
             ),
         )
     except errors.APIError as exc:
+        log_call("error", error=f"Gemini API {exc.code}: {exc.message}")
         if exc.code in (408, 429) or (exc.code or 0) >= 500:
             raise TransientError(f"Gemini API {exc.code}: {exc.message}") from exc
         raise PermanentError(
             f"Gemini API {exc.code}: {exc.message} (check GEMINI_API_KEY and GEMINI_MODEL)"
         ) from exc
     except (httpx.TimeoutException, httpx.NetworkError) as exc:
+        log_call("error", error=f"Gemini connection problem: {type(exc).__name__}")
         raise TransientError(f"Gemini connection problem: {type(exc).__name__}") from exc
 
     usage = response.usage_metadata
-    log_event(
-        "tool_call", name="gemini.generate_content", model=model,
-        schema=schema.__name__, duration_ms=round((time.perf_counter() - start) * 1000),
-        prompt_tokens=getattr(usage, "prompt_token_count", None),
-        output_tokens=getattr(usage, "candidates_token_count", None),
-    )
+    log_call("ok", prompt_tokens=getattr(usage, "prompt_token_count", None),
+             output_tokens=getattr(usage, "candidates_token_count", None))
     return response.text or ""
 
 

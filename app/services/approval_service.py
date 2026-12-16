@@ -6,7 +6,7 @@ import uuid
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Iterable, Iterator, List, Optional, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Set, Tuple
 
 from app.config import get_settings
 
@@ -127,6 +127,17 @@ def outcome_counts(thread_ids: Iterable[str]) -> Tuple[Dict[str, int], Dict[str,
         deliveries = Counter(row["status"] for row in db.execute("SELECT thread_id, status FROM deliveries")
                              if row["thread_id"] in wanted)
     return dict(decisions), dict(deliveries)
+
+
+def decisions_by_run(thread_ids: Iterable[str]) -> Dict[str, Set[str]]:
+    """The kinds of decision recorded for each of the given runs that has any."""
+    wanted = set(thread_ids)
+    found: Dict[str, Set[str]] = {}
+    with connect() as db:
+        for row in db.execute("SELECT thread_id, decision FROM approvals"):
+            if row["thread_id"] in wanted:
+                found.setdefault(row["thread_id"], set()).add(row["decision"])
+    return found
 
 
 def claim_delivery(thread_id: str, version_hash: str, recipient: str) -> Tuple[bool, dict]:

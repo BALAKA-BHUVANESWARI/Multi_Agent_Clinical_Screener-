@@ -1,0 +1,30 @@
+{
+  "name": "Metformin screening test set, version 1",
+  "description": "Known answers for the eight fictional abstracts in data/synthetic_clinical_abstracts.json. Used to measure AI quality before and after a change to a prompt, model, retrieval setting or workflow.",
+  "question": "What do the eligible synthetic trials report about metformin and cardiovascular outcomes?",
+  "screening": {
+    "SYN001": "INCLUDE",
+    "SYN002": "INCLUDE",
+    "SYN003": "NEEDS_REVIEW",
+    "SYN004": "EXCLUDE",
+    "SYN005": "EXCLUDE",
+    "SYN006": "EXCLUDE",
+    "SYN007": "EXCLUDE",
+    "SYN008": "INCLUDE"
+  },
+  "event_counts": {
+    "SYN001": ["12/120", "20/120"],
+    "SYN002": ["24/160", "16/160"],
+    "SYN008": ["6/80", "7/80"]
+  },
+  "retrieval": [
+    {"query": "composite of cardiovascular death, heart attack and stroke in adults aged 40 to 75", "expected": "SYN001"},
+    {"query": "placebo-controlled trial with 320 adults split equally between metformin and placebo", "expected": "SYN002"},
+    {"query": "randomized trial that does not say how many participants were enrolled", "expected": "SYN003"},
+    {"query": "metformin compared with usual care, ninety participants in each arm", "expected": "SYN004"},
+    {"query": "laboratory experiment on diabetic mice", "expected": "SYN005"},
+    {"query": "very small trial with 25 people in each group", "expected": "SYN006"},
+    {"query": "retrospective cohort where clinicians chose the treatment", "expected": "SYN007"},
+    {"query": "heart attack or stroke at 12 months with 80 people per arm", "expected": "SYN008"}
+  ]
+}

@@ -35,7 +35,7 @@ def test_one_run_is_measured_from_its_trace():
     assert row == {
         "model_used": "gemini-3.5-flash-lite, gemini-3.1-flash-lite",
         "report_s": 18.5, "retrieval_s": 2.5, "ai_s": 5.0, "ai_calls": 2,
-        "prompt_tokens": 1500, "output_tokens": 300, "retries": 1, "revisions": 1,
+        "prompt_tokens": 1500, "output_tokens": 300, "retries": 1, "revisions": 1, "steps": 5,
     }
 
 

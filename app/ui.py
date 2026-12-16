@@ -23,7 +23,16 @@ EXAMPLES = [
     "What do the eligible synthetic trials report about metformin and cardiovascular outcomes?",
     "Which synthetic studies qualify under the screening rules?",
     "Which recent PubMed trials investigate metformin and cardiovascular outcomes in adults with type 2 diabetes?",
+    "Does metformin reduce heart attacks or strokes in adults with type 2 diabetes?",
+    "Do the eligible trials agree on whether metformin reduces cardiovascular events?",
+    "How many heart events happened with metformin compared with the control group?",
+    "How large were the trials of metformin and heart outcomes, and how long were people followed up?",
+    "Which studies of metformin and heart outcomes were excluded, and why?",
+    "Which studies of metformin and heart outcomes need a human to review them, and why?",
+    "What are the limitations of the evidence on metformin and cardiovascular outcomes?",
 ]
+# Picking an example sets the PubMed checkbox: only this one is about live search.
+PUBMED_EXAMPLE = EXAMPLES[2]
 SOURCE_NAMES = {"synthetic": "Synthetic (fictional test fixtures)", "pubmed": "Live PubMed (real publications)"}
 
 
@@ -51,12 +60,15 @@ def page_question() -> None:
 
     def use_example():
         st.session_state.question = st.session_state.example
+        if st.session_state.example:
+            st.session_state.use_pubmed = st.session_state.example == PUBMED_EXAMPLE
 
+    st.session_state.setdefault("use_pubmed", True)
     st.selectbox("Example questions", EXAMPLES, index=None, key="example", on_change=use_example,
                  placeholder="Pick an example, or type your own below")
     question = st.text_area("Research question", key="question")
     recipient = st.text_input("Send the approved report to", value=get_settings().default_recipient)
-    use_pubmed = st.checkbox("Search PubMed live", value=True)
+    use_pubmed = st.checkbox("Search PubMed live", key="use_pubmed")
 
     if st.button("Start screening", type="primary"):
         with st.status("Running the workflow...", expanded=True) as status, workflow() as wf:

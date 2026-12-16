@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import datetime
 from typing import List
 
 from app.orchestration.state import ScreenerState
@@ -53,6 +54,10 @@ def build_report(state: ScreenerState) -> str:
             out.append(f"Search date: {retrieval['search_date']}")
         if source == "pubmed" and retrieval.get("query"):
             out += [f"PubMed query: {retrieval['query']}", f"Date range: {retrieval.get('date_range', '')}"]
+        if retrieval.get("saved_at"):
+            when = datetime.fromisoformat(retrieval["saved_at"]).strftime("%d %B %Y, %H:%M UTC")
+            out.append(f"Saved results: this exact search already ran on {when}. Those results were reused "
+                       "and PubMed was not queried again.")
         if retrieval["status"] == "error":
             out += [f"RETRIEVAL FAILED: {retrieval['error']}",
                     "No evidence from this source is included. Nothing has been substituted for it.", ""]

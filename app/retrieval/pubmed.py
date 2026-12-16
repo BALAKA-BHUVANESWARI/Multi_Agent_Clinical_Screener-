@@ -1,7 +1,12 @@
 """Live PubMed search through the NCBI E-utilities API (esearch + efetch)."""
 
+import hashlib
+import json
 import re
-from datetime import date
+import threading
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import List, Optional, Tuple
 
 import requests
@@ -9,11 +14,19 @@ from defusedxml import ElementTree as ET
 
 from app.config import get_settings
 from app.schemas.research import RetrievalResult, StudyRecord
-from app.services.observability import span
+from app.services.observability import log_event, span
 from app.services.retry import PermanentError, TransientError, with_retries
 
 BASE_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 TOOL_NAME = "clinical-trial-literature-screener"
+
+# NCBI allows 3 requests per second without an API key and 10 with one. Leave a small margin.
+SECONDS_BETWEEN_REQUESTS = 0.35
+SECONDS_BETWEEN_REQUESTS_WITH_KEY = 0.11
+_rate_lock = threading.Lock()
+_next_request_at = 0.0
+_monotonic = time.monotonic
+_sleep = time.sleep
 
 STOPWORDS = set("""
 a about above an and any are as at be between by can clinical did do does effect effects eligible
@@ -64,6 +77,17 @@ def date_window(question: str, today: date) -> Tuple[date, str]:
     return start, f"{start.isoformat()} to {today.isoformat()} (screening rule: 2015 onward)"
 
 
+def _wait_for_slot() -> None:
+    """Space requests out so that we stay under NCBI's rate limit, retries included."""
+    global _next_request_at
+    interval = SECONDS_BETWEEN_REQUESTS_WITH_KEY if get_settings().ncbi_api_key else SECONDS_BETWEEN_REQUESTS
+    with _rate_lock:
+        wait = _next_request_at - _monotonic()
+        if wait > 0:
+            _sleep(wait)
+        _next_request_at = _monotonic() + interval
+
+
 def _get(endpoint: str, params: dict) -> requests.Response:
     settings = get_settings()
     params = {**params, "tool": TOOL_NAME}
@@ -71,6 +95,7 @@ def _get(endpoint: str, params: dict) -> requests.Response:
         params["api_key"] = settings.ncbi_api_key
 
     def attempt() -> requests.Response:
+        _wait_for_slot()
         try:
             response = requests.get(f"{BASE_URL}/{endpoint}", params=params,
                                     timeout=settings.pubmed_timeout_s)
@@ -148,14 +173,62 @@ def parse_efetch_xml(xml_text: str) -> List[StudyRecord]:
     return records
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _cache_file(query: str, start: date, max_results: int) -> Path:
+    key = json.dumps([query, start.isoformat(), max_results])
+    name = hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
+    return get_settings().runtime_dir / "pubmed_cache" / f"{name}.json"
+
+
+def _load_saved(path: Path) -> Optional[RetrievalResult]:
+    """The saved result of this exact search, if there is one and it is still fresh enough."""
+    max_age = timedelta(hours=get_settings().pubmed_cache_hours)
+    if max_age <= timedelta(0):
+        return None
+    try:
+        saved = RetrievalResult.model_validate_json(path.read_text(encoding="utf-8"))
+        age = _utcnow() - datetime.fromisoformat(saved.saved_at)
+    except (OSError, ValueError, TypeError):
+        return None  # missing or unreadable: search PubMed as usual
+    usable = saved.source_type == "pubmed" and saved.status == "ok" and saved.records
+    return saved if usable and age <= max_age else None
+
+
+def _save(path: Path, result: RetrievalResult) -> None:
+    if get_settings().pubmed_cache_hours <= 0:
+        return
+    saved = result.model_copy(update={"saved_at": _utcnow().isoformat(timespec="seconds")})
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(saved.model_dump_json(indent=2), encoding="utf-8")
+        temporary.replace(path)
+    except OSError as exc:  # not being able to save must never break a search
+        log_event("pubmed_cache", status="not_saved", error=type(exc).__name__)
+
+
 def search_pubmed(question: str, today: Optional[date] = None) -> RetrievalResult:
-    """Search PubMed. Never raises for API problems: the outcome is described in the result."""
+    """Search PubMed. Never raises for API problems: the outcome is described in the result.
+
+    A successful search is saved and reused for PUBMED_CACHE_HOURS. A reused result has `saved_at` set.
+    """
     today = today or date.today()
     query = build_query(question)
     start, date_range = date_window(question, today)
     base = dict(source_type="pubmed", query=query, search_date=today.isoformat(), date_range=date_range)
+
+    max_results = get_settings().pubmed_max_results
+    cache_file = _cache_file(query, start, max_results)
+    saved = _load_saved(cache_file)
+    if saved is not None:
+        log_event("pubmed_cache", status="reused", saved_at=saved.saved_at)
+        return saved
+
     try:
-        pmids = search_pmids(query, start, today, get_settings().pubmed_max_results)
+        pmids = search_pmids(query, start, today, max_results)
         if not pmids:
             return RetrievalResult(status="empty", **base)
         response = _get("efetch.fcgi", {"db": "pubmed", "id": ",".join(pmids), "retmode": "xml"})
@@ -166,4 +239,7 @@ def search_pubmed(question: str, today: Optional[date] = None) -> RetrievalResul
         return RetrievalResult(status="error", error=str(exc), **base)
     except Exception as exc:
         return RetrievalResult(status="error", error=f"Could not process the PubMed response: {type(exc).__name__}", **base)
-    return RetrievalResult(status="ok" if records else "empty", records=records, **base)
+    result = RetrievalResult(status="ok" if records else "empty", records=records, **base)
+    if result.status == "ok":
+        _save(cache_file, result)
+    return result

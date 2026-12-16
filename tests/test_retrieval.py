@@ -1,13 +1,15 @@
 """Scenarios 1, 5-8 and 13: synthetic RAG, PubMed (mocked and live), failures, source separation."""
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
 import requests
 
 from app.agents import search_agent
+from app.config import get_settings
 from app.retrieval import pubmed, vector_store
+from app.services import report_generator
 
 QUESTION = "Which recent PubMed trials investigate metformin and cardiovascular outcomes in adults with type 2 diabetes?"
 
@@ -134,6 +136,88 @@ def test_every_request_has_a_timeout(http):
     http.return_value = esearch([])
     pubmed.search_pubmed(QUESTION)
     assert http.call_args.kwargs["timeout"] > 0
+
+
+# --------------------------------- PubMed: saved results and the NCBI rate limit
+
+def successful_search():
+    return [esearch(["12345678"]), response(text=EFETCH_XML)]
+
+
+def test_identical_search_reuses_the_saved_results(http):
+    http.side_effect = successful_search()
+    first = pubmed.search_pubmed(QUESTION)
+    second = pubmed.search_pubmed(QUESTION)
+    assert http.call_count == 2  # one esearch and one efetch, for the first search only
+    assert first.saved_at == "" and second.saved_at
+    assert second.records == first.records and second.search_date == first.search_date
+
+
+def test_saved_results_expire(http, monkeypatch):
+    http.side_effect = successful_search() + successful_search()
+    pubmed.search_pubmed(QUESTION)
+    later = datetime.now(timezone.utc) + timedelta(hours=25)
+    monkeypatch.setattr(pubmed, "_utcnow", lambda: later)
+    assert pubmed.search_pubmed(QUESTION).saved_at == ""
+    assert http.call_count == 4
+
+
+def test_saving_can_be_switched_off(http, monkeypatch):
+    monkeypatch.setenv("PUBMED_CACHE_HOURS", "0")
+    http.side_effect = successful_search() + successful_search()
+    pubmed.search_pubmed(QUESTION)
+    assert pubmed.search_pubmed(QUESTION).saved_at == ""
+    assert http.call_count == 4
+
+
+def test_failed_and_empty_searches_are_not_saved(http):
+    http.side_effect = [requests.ConnectionError()] * 3 + [esearch([])] + successful_search()
+    assert pubmed.search_pubmed(QUESTION).status == "error"
+    assert pubmed.search_pubmed(QUESTION).status == "empty"
+    assert pubmed.search_pubmed(QUESTION).status == "ok"
+    assert http.call_count == 6
+
+
+def test_unreadable_saved_results_are_ignored(http):
+    http.side_effect = successful_search() + successful_search()
+    pubmed.search_pubmed(QUESTION)
+    for path in (get_settings().runtime_dir / "pubmed_cache").glob("*.json"):
+        path.write_text("not json", encoding="utf-8")
+    assert pubmed.search_pubmed(QUESTION).status == "ok"
+    assert http.call_count == 4
+
+
+def test_report_says_when_saved_results_were_used():
+    state = {
+        "research_question": QUESTION,
+        "synthetic_results": {"status": "skipped"},
+        "live_results": {"status": "ok", "records": [], "query": "q", "search_date": "2026-12-15", "date_range": "r",
+                         "saved_at": "2026-12-15T09:30:00+00:00"},
+        "screening_results": {}, "evidence_table": {}, "synthesis": {},
+    }
+    body = report_generator.build_report(state)
+    assert "already ran on 15 December 2026, 09:30 UTC" in body and "PubMed was not queried again" in body
+    state["live_results"]["saved_at"] = ""
+    assert "PubMed was not queried again" not in report_generator.build_report(state)
+
+
+@pytest.mark.parametrize("api_key,allowed_per_second", [("", 3), ("test-ncbi-key", 10)])
+def test_requests_stay_under_the_ncbi_rate_limit(http, monkeypatch, api_key, allowed_per_second):
+    monkeypatch.setenv("NCBI_API_KEY", api_key)
+    clock, sent_at = [1000.0], []
+    monkeypatch.setattr(pubmed, "_monotonic", lambda: clock[0])
+    monkeypatch.setattr(pubmed, "_sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    monkeypatch.setattr(pubmed, "_next_request_at", 0.0)
+
+    def get(*args, **kwargs):
+        sent_at.append(clock[0])
+        return esearch([])
+
+    http.side_effect = get
+    for _ in range(12):
+        pubmed.search_pubmed(QUESTION)
+    gaps = [later - earlier for earlier, later in zip(sent_at, sent_at[1:])]
+    assert len(sent_at) == 12 and min(gaps) > 1 / allowed_per_second
 
 
 # ------------------------------------------- PubMed, real network (opt-in only)

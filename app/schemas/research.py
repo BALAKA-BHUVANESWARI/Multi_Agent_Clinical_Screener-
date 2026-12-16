@@ -51,3 +51,4 @@ class RetrievalResult(BaseModel):
     search_date: str = ""
     date_range: str = ""
     error: str = ""
+    saved_at: str = ""  # set when these records come from an earlier, saved search

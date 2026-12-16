@@ -29,6 +29,7 @@ class Settings:
     pubmed_timeout_s: float
     pubmed_max_results: int
     recent_years: int
+    pubmed_cache_hours: float  # how long a successful search is reused; 0 switches this off
     # RAG
     embedding_model: str
     rag_top_k: int
@@ -63,6 +64,7 @@ def get_settings() -> Settings:
         pubmed_timeout_s=float(os.getenv("PUBMED_TIMEOUT_S", "20")),
         pubmed_max_results=int(os.getenv("PUBMED_MAX_RESULTS", "10")),
         recent_years=int(os.getenv("RECENT_YEARS", "5")),
+        pubmed_cache_hours=float(os.getenv("PUBMED_CACHE_HOURS", "24")),
         embedding_model=os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
         rag_top_k=int(os.getenv("RAG_TOP_K", "8")),
         dataset_path=_path("DATASET_PATH", "data/synthetic_clinical_abstracts.json"),

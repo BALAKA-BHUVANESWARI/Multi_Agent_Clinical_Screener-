@@ -83,6 +83,9 @@ def page_retrieval(state: dict) -> None:
             st.info("Not searched in this run.")
         else:
             st.success(f"{len(result['records'])} record(s) retrieved")
+        if result.get("saved_at"):
+            saved_at = result["saved_at"][:16].replace("T", " ")
+            st.info(f"Saved results from {saved_at} UTC were reused, so PubMed was not queried again.")
         if source == "pubmed" and result.get("query"):
             st.caption(f"Search date: {result['search_date']}. Date range: {result['date_range']}")
             st.code(result["query"], language=None, wrap_lines=True)

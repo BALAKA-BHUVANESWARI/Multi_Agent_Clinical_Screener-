@@ -7,7 +7,7 @@
 3. Open three things: a PowerShell window, your Gmail inbox, and `app\orchestration\supervisor.py` in an editor.
 4. If Gemini is rate-limited on the day: `$env:LLM_PROVIDER = "offline"` and say so out loud. Screening, approval and Gmail still work; the synthesis becomes verbatim quotes.
 5. Start a **fresh run** in the demo. An approval request expires after 24 hours, so a report you prepared earlier will offer "Renew" where you expect "Approve".
-6. To show the Metrics page, run `python -m streamlit run app/ui.py` in a second PowerShell window and leave it open on page 8.
+6. To show the Dashboard, run `python -m streamlit run app/ui.py` in a second PowerShell window and leave it open on **8. Dashboard**.
 
 ## Seven-minute script
 
@@ -46,14 +46,16 @@ Show the email arriving. "That's byte for byte the text I approved. The delivery
 ### 5:30 - 6:30  Testing and one failure
 Show `evaluation\evaluation_table.md`. "Every scenario from the brief is a test: rejection sends nothing, approval sends once, the revision loop stops at two, a Gmail timeout is marked uncertain and not retried."
 
-If you have 20 seconds, switch to the Metrics page. "And I can see how it behaves: time to a report, tokens, retries, which model answered, how many reports were approved or rejected. It's all computed from the trace each run already writes."
+If you have 30 seconds, switch to the Dashboard and click through the tabs. "And I can see what happens inside it. Infrastructure: latency and error rate for each API. AI: tokens, correctness and hallucination rate. Agents: tool-call success, retries, how often a human stepped in. And Evaluation: after a change I run the same test again. Adding backup models took it from 2 reports out of 5 to 5 out of 5."
+
+The completion and success rates on the Agents tab count every run on the laptop, so they look low. If anyone asks: "That includes every run from while I was building it, including failure tests and the runs from before I added backup models, when Gemini was overloaded. On the Evaluation tab, the current version is 5 out of 5."
 
 Then tell the failure story from README section 22.
 
 ### 6:30 - 7:00  Limits and close
 "It reads abstracts only, it's one PubMed query and not a systematic review, and the Critic shares a model family with the Summarizer so their errors can correlate. Next I'd build a labelled set of real abstracts and measure screening recall. Happy to take questions."
 
-## Twelve likely questions
+## Thirteen likely questions
 
 **1. Why LangGraph and not CrewAI, AutoGen or a plain script?**
 I needed guaranteed control flow, a bounded loop and a pause for a human that survives a restart. LangGraph has explicit edges, `interrupt()` and checkpointing. Group-chat frameworks let the agents decide who goes next, which is the wrong property when the last step sends an email.
@@ -90,6 +92,9 @@ Every answer is validated against a Pydantic schema. If it fails, the model is t
 
 **12. What if nobody approves the report?**
 It waits. After 24 hours the request expires and has to be renewed, because a week-old review shouldn't release an email today. Time never approves anything, and the Gmail service checks the age of the approval itself.
+
+**13. How do you know a new prompt or model didn't make it worse?**
+I keep an evaluation dataset: the correct decision and event counts for each test abstract, and search questions with the abstract each should find. One command runs the real workflow five times and scores it, and the Dashboard shows the result next to the earlier versions. It's small, so it catches regressions; it isn't a benchmark.
 
 ## The alternative architecture, in one breath
 

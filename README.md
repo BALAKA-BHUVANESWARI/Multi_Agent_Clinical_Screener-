@@ -42,7 +42,7 @@ Given a research question, the application:
 - **pauses** for a human to approve, reject or request changes;
 - sends the approved report through the **Gmail API** and records the outcome.
 
-It runs from a CLI or a Streamlit UI. Both use the same backend. The UI also has a **Metrics** page: time to a report, token use, retries, the model used in each run, and approval and delivery rates.
+It runs from a CLI or a Streamlit UI. Both use the same backend. The UI also has a **Dashboard** page with infrastructure, AI and agent metrics, and a comparison of evaluation results between versions (see [Observability](#18-observability)).
 
 ## 2. Problem statement
 
@@ -105,16 +105,17 @@ flowchart TD
 app/
   main.py                  CLI
   ui.py                    Streamlit UI
+  dashboard.py             the Dashboard page
   config.py                settings from .env
   agents/                  search, eligibility, summarizer, critic
   orchestration/           state.py, supervisor.py (routing), graph.py (nodes), runner.py
   retrieval/               pubmed.py, vector_store.py, ingestion.py
-  services/                report_generator, gmail_service, approval_service, llm, retry, observability, metrics
+  services/                report_generator, gmail_service, approval_service, llm, retry, observability, metrics, quality, system_stats
   schemas/                 Pydantic models
   prompts/                 eligibility.txt, summarizer.txt, critic.txt
 data/                      synthetic_clinical_abstracts.json (+ runtime/ databases, git-ignored)
 tests/                     pytest suite
-evaluation/                scenario definitions, runner, results
+evaluation/                test dataset, scenario definitions, runners, results
 traces/                    one JSONL trace per run
 secrets/                   OAuth client file and token (git-ignored)
 ```
@@ -267,7 +268,7 @@ If activation is blocked, run `Set-ExecutionPolicy -Scope Process RemoteSigned` 
 | `LLM_PROVIDER` | no | `gemini` | `gemini`, or `offline` for a no-LLM extractive mode |
 | `GEMINI_MODEL` | no | `gemini-3.5-flash-lite` | Model name |
 | `GEMINI_FALLBACK_MODELS` | no | `gemini-3.1-flash-lite,gemini-3.6-flash` | Comma-separated backup models, tried in turn when `GEMINI_MODEL` is busy or times out |
-| `GEMINI_INPUT_USD_PER_1M`, `GEMINI_OUTPUT_USD_PER_1M` | no | `0` | Price per million tokens, only used to estimate cost on the Metrics page |
+| `GEMINI_INPUT_USD_PER_1M`, `GEMINI_OUTPUT_USD_PER_1M` | no | `0` | Price per million tokens, only used to estimate cost on the Dashboard page |
 | `DEFAULT_RECIPIENT` | no | | Recipient when `--to` is not given |
 | `APPROVAL_TIMEOUT_HOURS` | no | `24` | How long an approval request stays valid before it must be renewed. `0` means no limit |
 | `GMAIL_CREDENTIALS_PATH` | no | `secrets/credentials.json` | OAuth client file |
@@ -316,7 +317,7 @@ python -m app.main reconcile <delivery_id> sent
 python -m streamlit run app/ui.py
 ```
 
-Pages 1 to 7 follow one run from question to delivery. Page 8, **Metrics**, covers all saved runs.
+Pages 1 to 7 follow one run from question to delivery. Page 8, **Dashboard**, covers all saved runs and the evaluation results.
 
 **Demo backup without any API key** (extractive mode: quotes the abstracts, no LLM):
 
@@ -371,11 +372,33 @@ Full reports: [after](evaluation/system_evaluation.md), [before](evaluation/syst
 
 The samples are small and from one day, and Gemini's load changes by the minute, so read these as evidence that the fallback works and not as a benchmark. These two measurements were made before the script recorded which model answered each call, so some runs may have been completed by a backup model. The script now records the model for every run.
 
+### Comparing versions with the evaluation dataset
+
+[evaluation/dataset.json](evaluation/dataset.json) holds the known answers for the eight test abstracts: the correct screening decision for each, the correct event counts, and eight search questions with the abstract each one should find. After changing a prompt, a model, a retrieval setting or the workflow, score the new version with:
+
+```powershell
+python evaluation/evaluate.py --label "what I changed"
+```
+
+It runs the real workflow five times on the same question, never approves anything (so nothing is emailed) and adds the result to [evaluation/history.json](evaluation/history.json). The Evaluation tab of the Dashboard shows the versions side by side. So far, all measured on 16 December 2026:
+
+| Measure | Before backup models | After backup models | Current version |
+|---|---|---|---|
+| Reports produced | 2 of 5 | 5 of 5 | 5 of 5 |
+| Screening decisions all right | 2 of 2 reports | 5 of 5 reports | 5 of 5 reports |
+| Event counts all right | 2 of 2 reports | 5 of 5 reports | 5 of 5 reports |
+| Hallucination rate (numbers not in the source abstracts) | not measured | not measured | 0% (0 of 135 numbers) |
+| Right abstract in the top 3 search results | not measured | not measured | 8 of 8 questions |
+| Median time to a report | 42.5 s | 20.4 s | 17.5 s |
+| Tokens per run | 3,432 | 5,407 | 3,447 |
+
+The first two columns are calculated from the runs of the system evaluation above, which used the same question; hallucinations and retrieval were not scored at the time. Each column is only 5 runs, so this catches a change that breaks something; it is not a benchmark.
+
 ### Verification status (16 December 2026)
 
 | Item | Status |
 |---|---|
-| Unit tests | 181 of 181 passed |
+| Unit tests | 208 of 208 passed |
 | Live PubMed search | Verified against the real API (`pytest -m integration` passed, 10 records) |
 | Synthetic RAG with the real embedding model and FAISS | Verified |
 | 8 expected screening decisions | Verified: 3 included, 4 excluded, 1 needs review |
@@ -389,12 +412,22 @@ The samples are small and from one day, and Gemini's load changes by the minute,
 | Saved PubMed results | Verified against the real API: the same search took 2.5 s, then 0.03 s from the saved results |
 | Approval time limit | Verified with a short limit and sending stubbed out: a late approval sent nothing, and a fresh approval went through |
 | Full run after all changes | Verified: real Gemini and live PubMed (10 records), Critic PASS, stopped at human approval, nothing sent |
+| Dashboard page | Verified in the browser against the saved runs, in the dark and the light theme |
+| Evaluation dataset | Verified with 5 real Gemini runs: all 14 known answers right in each |
 
 ## 18. Observability
 
-**Local, always on.** Each run writes `traces/<run_id>.jsonl`: routing decisions, a timed span per agent node, tool calls (FAISS, PubMed, Gemini with token counts, Gmail), retries, errors, Critic decisions, approval decisions and delivery status. Known key and token formats are redacted before writing.
+**Local, always on.** Each run writes `traces/<run_id>.jsonl`: routing decisions, a timed span per agent node, tool calls (FAISS, PubMed, Gemini with token counts, Gmail; failed calls included), retries, errors, Critic decisions, approval decisions and delivery status. Known key and token formats are redacted before writing.
 
-**Metrics page.** Page 8 of the Streamlit app is computed from these traces and the SQLite databases: time to a report, retrieval and Gemini time, tokens, retries, Critic revisions, the model used in each run, approval and rejection rates and email delivery success.
+**Dashboard page.** Page 8 of the Streamlit app shows what the system is doing:
+
+| Tab | What it shows | How it is measured |
+|---|---|---|
+| Infrastructure | CPU and memory usage, API response latency, request throughput, error rates, database performance | CPU, memory and database read times are measured when the page opens; the rest comes from the traces |
+| AI | Token consumption, LLM response latency, retrieval relevance, answer correctness, hallucination rate, cost per request | Correctness compares saved runs with the known answers for the test abstracts. The hallucination rate is the share of numbers in AI-written text that are not in the source abstracts. Retrieval relevance comes from the latest evaluation |
+| Agents | Tool-call success rate, workflow completion rate, retries, steps, human intervention rate | The traces and the approvals database |
+| Evaluation | Each evaluated version side by side, and the evaluation dataset | `evaluation/history.json` and `evaluation/dataset.json` |
+| Technologies | What the project is built with | |
 
 **LangSmith, optional.** Set these in `.env` and run as usual; LangGraph sends the traces automatically:
 

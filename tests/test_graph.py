@@ -10,7 +10,7 @@ from app.orchestration.supervisor import route
 from app.schemas.evidence import CriticIssue, LLMCriticOutput
 from app.schemas.research import RetrievalResult, StudyRecord
 from app.services import llm
-from tests.conftest import QUESTION, RECIPIENT
+from tests.conftest import QUESTION, RECIPIENT, good_summary
 
 pytestmark = pytest.mark.usefixtures("fake_retrieval")
 
@@ -125,6 +125,17 @@ def test_summary_in_the_wrong_format_falls_back_to_quoting_the_abstracts(workflo
     assert any("failed validation" in error for error in state["errors"])
     assert [name for name, _ in fake_llm.calls] == ["SummaryOutput"]  # nothing generated, so no semantic check
     assert sent_emails == []
+
+
+def test_fallback_warning_goes_away_once_gemini_writes_a_valid_summary(workflow, fake_llm, sent_emails):
+    fake_llm.summaries = [llm.LLMOutputError("Invalid structured output for SummaryOutput"), good_summary()]
+    run_id = workflow.start(QUESTION, RECIPIENT)
+    _, request = workflow.snapshot(run_id)
+    workflow.decide(run_id, "request_changes", request["version_hash"], feedback="Write it in plain language")
+    state, updated = workflow.snapshot(run_id)
+    assert "The findings are mixed." in updated["body"] and "OFFLINE FALLBACK" not in updated["body"]
+    assert not any("failed validation" in error for error in state["errors"])
+    assert "failed validation" not in updated["body"]
 
 
 def test_one_revision_then_pass(workflow, fake_llm):

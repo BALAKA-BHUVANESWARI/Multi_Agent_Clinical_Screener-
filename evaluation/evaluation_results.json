@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-16T19:39:58+05:30",
+  "generated_at": "2026-12-16T20:21:38+05:30",
   "note": "Unit tests. Gemini, PubMed and Gmail are mocked; live checks are run separately.",
-  "total": 148,
-  "passed": 148,
+  "total": 181,
+  "passed": 181,
   "failed": 0,
   "skipped": 0,
   "scenarios": [
@@ -55,6 +55,18 @@
       "lesson": "One source failing should degrade the report visibly, not kill the run."
     },
     {
+      "scenario": "Repeated PubMed search",
+      "expected": "Requests stay under NCBI's rate limit; an identical search reuses saved results and the report says so",
+      "actual": "PASS (6/6 tests)",
+      "lesson": "A cache is only safe in a report if the report says it was used."
+    },
+    {
+      "scenario": "Approval request left too long",
+      "expected": "Stays pending and nothing is sent; a late approval is refused and the human is asked again",
+      "actual": "PASS (5/5 tests)",
+      "lesson": "The time limit is checked again inside the Gmail service, so a crashed run resumed days later cannot send on an old approval."
+    },
+    {
       "scenario": "Invalid request / bad credentials",
       "expected": "Not retried",
       "actual": "PASS (2/2 tests)",
@@ -62,8 +74,8 @@
     },
     {
       "scenario": "Invalid LLM structured output",
-      "expected": "Retried; after 3 bad answers the step fails explicitly",
-      "actual": "PASS (2/2 tests)",
+      "expected": "Retried with a correction prompt; after 3 bad answers the summary quotes the abstracts instead. A malformed answer is never used",
+      "actual": "PASS (7/7 tests)",
       "lesson": "Schema validation turns a silent bad answer into a handled failure."
     },
     {

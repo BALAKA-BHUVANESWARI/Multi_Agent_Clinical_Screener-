@@ -94,6 +94,9 @@ def eligibility(state: ScreenerState) -> dict:
     return {"screening_results": screening, "eligible_studies": eligible, "errors": errors, "stage": "screened"}
 
 
+FALLBACK_WARNING = "Gemini's summary of the"
+
+
 @traced
 def summarizer(state: ScreenerState) -> dict:
     stage = state["stage"]
@@ -115,7 +118,7 @@ def summarizer(state: ScreenerState) -> dict:
             log_event("offline_fallback", source=source, error=str(exc))
             rows, text, limitations = summarizer_agent.summarize_without_llm(records, sizes)
             extractive = True
-            warnings.append(f"Gemini's summary of the {source} source failed validation, "
+            warnings.append(f"{FALLBACK_WARNING} {source} source failed validation, "
                             "so that section quotes the abstracts directly.")
         except LLMError as exc:
             return {"stage": "summary_failed",
@@ -125,9 +128,11 @@ def summarizer(state: ScreenerState) -> dict:
         if extractive:
             synthesis[source]["extractive"] = True
     update = {"evidence_table": table, "synthesis": synthesis, "stage": "summarized"}
-    if warnings:
-        known = state.get("errors", [])
-        update["errors"] = known + [w for w in warnings if w not in known]
+    # Fallback warnings describe the current draft only: a later valid summary clears them.
+    known = state.get("errors", [])
+    errors = [e for e in known if not e.startswith(FALLBACK_WARNING)] + warnings
+    if errors != known:
+        update["errors"] = errors
     if is_critic_revision:
         update["revision_count"] = state.get("revision_count", 0) + 1
     return update

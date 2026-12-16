@@ -6,6 +6,8 @@
 2. Check that `DEFAULT_RECIPIENT` in `.env` is your own address (the demo command below has no `--to`). Do one full run at home first, so the Gmail token is fresh.
 3. Open three things: a PowerShell window, your Gmail inbox, and `app\orchestration\supervisor.py` in an editor.
 4. If Gemini is rate-limited on the day: `$env:LLM_PROVIDER = "offline"` and say so out loud. Screening, approval and Gmail still work; the synthesis becomes verbatim quotes.
+5. Start a **fresh run** in the demo. An approval request expires after 24 hours, so a report you prepared earlier will offer "Renew" where you expect "Approve".
+6. To show the Metrics page, run `python -m streamlit run app/ui.py` in a second PowerShell window and leave it open on page 8.
 
 ## Seven-minute script
 
@@ -44,12 +46,14 @@ Show the email arriving. "That's byte for byte the text I approved. The delivery
 ### 5:30 - 6:30  Testing and one failure
 Show `evaluation\evaluation_table.md`. "Every scenario from the brief is a test: rejection sends nothing, approval sends once, the revision loop stops at two, a Gmail timeout is marked uncertain and not retried."
 
+If you have 20 seconds, switch to the Metrics page. "And I can see how it behaves: time to a report, tokens, retries, which model answered, how many reports were approved or rejected. It's all computed from the trace each run already writes."
+
 Then tell the failure story from README section 22.
 
 ### 6:30 - 7:00  Limits and close
 "It reads abstracts only, it's one PubMed query and not a systematic review, and the Critic shares a model family with the Summarizer so their errors can correlate. Next I'd build a labelled set of real abstracts and measure screening recall. Happy to take questions."
 
-## Ten likely questions
+## Twelve likely questions
 
 **1. Why LangGraph and not CrewAI, AutoGen or a plain script?**
 I needed guaranteed control flow, a bounded loop and a pause for a human that survives a restart. LangGraph has explicit edges, `interrupt()` and checkpointing. Group-chat frameworks let the agents decide who goes next, which is the wrong property when the last step sends an email.
@@ -80,6 +84,12 @@ They differ in outcome definition and follow-up (SYN008 is 12 months and exclude
 
 **10. What would you change for production?**
 Measure screening recall on a labelled dataset first. Then full-text retrieval, a different model for the Critic, Postgres for state, authentication on the UI and a proper review queue for NEEDS_REVIEW records.
+
+**11. What if the LLM returns invalid JSON?**
+Every answer is validated against a Pydantic schema. If it fails, the model is told which fields were wrong and asked again. If it still fails, the Summarizer quotes the abstracts instead and the reviewer sees a warning. A malformed answer is never used.
+
+**12. What if nobody approves the report?**
+It waits. After 24 hours the request expires and has to be renewed, because a week-old review shouldn't release an email today. Time never approves anything, and the Gmail service checks the age of the approval itself.
 
 ## The alternative architecture, in one breath
 

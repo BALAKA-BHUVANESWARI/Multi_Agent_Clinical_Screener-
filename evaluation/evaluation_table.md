@@ -1,6 +1,6 @@
 # Evaluation results
 
-Generated 2026-12-16T19:39:58+05:30 by `python evaluation/run_evaluation.py`. 148 of 148 unit tests passed, 0 failed. External services are mocked in these tests.
+Generated 2026-12-16T20:21:38+05:30 by `python evaluation/run_evaluation.py`. 181 of 181 unit tests passed, 0 failed. External services are mocked in these tests.
 
 | Scenario | Expected behavior | Actual result | Lesson learned |
 |---|---|---|---|
@@ -12,8 +12,10 @@ Generated 2026-12-16T19:39:58+05:30 by `python evaluation/run_evaluation.py`. 14
 | No PubMed results | Status 'empty' (distinct from an error), no retries, no invented papers | PASS (1/1 tests) | 'Nothing found' and 'could not search' must be different states. |
 | Temporary PubMed failure | Timeout and HTTP 503 are retried with backoff and the search succeeds | PASS (1/1 tests) | Classify errors before retrying. |
 | Persistent PubMed failure | Stops after 3 attempts; failure is disclosed in the report | PASS (2/2 tests) | One source failing should degrade the report visibly, not kill the run. |
+| Repeated PubMed search | Requests stay under NCBI's rate limit; an identical search reuses saved results and the report says so | PASS (6/6 tests) | A cache is only safe in a report if the report says it was used. |
+| Approval request left too long | Stays pending and nothing is sent; a late approval is refused and the human is asked again | PASS (5/5 tests) | The time limit is checked again inside the Gmail service, so a crashed run resumed days later cannot send on an old approval. |
 | Invalid request / bad credentials | Not retried | PASS (2/2 tests) | Retrying a permanent failure only wastes time and quota. |
-| Invalid LLM structured output | Retried; after 3 bad answers the step fails explicitly | PASS (2/2 tests) | Schema validation turns a silent bad answer into a handled failure. |
+| Invalid LLM structured output | Retried with a correction prompt; after 3 bad answers the summary quotes the abstracts instead. A malformed answer is never used | PASS (7/7 tests) | Schema validation turns a silent bad answer into a handled failure. |
 | Weak draft: unsupported claim | Critic flags it | PASS (3/3 tests) | Many hallucinations are catchable with cheap deterministic checks. |
 | Weak draft: wrong event count | Critic flags numbers that are not in the cited abstract | PASS (1/1 tests) | Check numbers against the study's own abstract, not the whole corpus. |
 | Critic never satisfied | Exactly 2 revisions, then stop with issues disclosed and no approval offered | PASS (1/1 tests) | The loop bound lives in the Supervisor, not in a prompt. |

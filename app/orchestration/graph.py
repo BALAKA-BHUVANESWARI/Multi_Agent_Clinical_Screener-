@@ -33,6 +33,9 @@ def traced(function):
 
 @traced
 def input_validation(state: ScreenerState) -> dict:
+    settings = get_settings()
+    log_event("run_config", provider=settings.llm_provider, model=settings.gemini_model,
+              fallback_models=list(settings.gemini_fallback_models))
     try:
         question = ResearchQuestion(text=state.get("research_question", "")).text
     except ValidationError as exc:

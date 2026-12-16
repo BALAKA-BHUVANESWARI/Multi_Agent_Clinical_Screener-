@@ -295,6 +295,12 @@ def test_a_changed_report_gets_a_new_time_window(workflow, paused, wait, sent_em
     assert not approval_service.is_expired(updated["requested_at"])
 
 
+def test_a_request_with_no_recorded_time_counts_as_expired(monkeypatch):
+    assert approval_service.is_expired("")  # e.g. a run saved before the time limit existed
+    monkeypatch.setenv("APPROVAL_TIMEOUT_HOURS", "0")
+    assert not approval_service.is_expired("")
+
+
 def test_the_time_limit_can_be_switched_off(workflow, paused, wait, sent_emails, monkeypatch):
     monkeypatch.setenv("APPROVAL_TIMEOUT_HOURS", "0")
     run_id, request = paused

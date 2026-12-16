@@ -3,9 +3,10 @@
 import re
 import sqlite3
 import uuid
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Iterator, List, Optional, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Tuple
 
 from app.config import get_settings
 
@@ -50,8 +51,11 @@ def expires_at(timestamp: str) -> Optional[datetime]:
 
 
 def is_expired(timestamp: str) -> bool:
+    """A missing time counts as expired: if we do not know how old a request is, the human is asked again."""
+    if get_settings().approval_timeout_hours <= 0:
+        return False
     deadline = expires_at(timestamp)
-    return deadline is not None and _utcnow() > deadline
+    return deadline is None or _utcnow() > deadline
 
 
 def is_valid_email(address: str) -> bool:
@@ -112,6 +116,17 @@ def decisions_for(thread_id: str) -> List[dict]:
     with connect() as db:
         rows = db.execute("SELECT * FROM approvals WHERE thread_id = ? ORDER BY id", (thread_id,)).fetchall()
     return [dict(row) for row in rows]
+
+
+def outcome_counts(thread_ids: Iterable[str]) -> Tuple[Dict[str, int], Dict[str, int]]:
+    """(human decisions by type, email deliveries by status) for the given runs."""
+    wanted = set(thread_ids)
+    with connect() as db:
+        decisions = Counter(row["decision"] for row in db.execute("SELECT thread_id, decision FROM approvals")
+                            if row["thread_id"] in wanted)
+        deliveries = Counter(row["status"] for row in db.execute("SELECT thread_id, status FROM deliveries")
+                             if row["thread_id"] in wanted)
+    return dict(decisions), dict(deliveries)
 
 
 def claim_delivery(thread_id: str, version_hash: str, recipient: str) -> Tuple[bool, dict]:

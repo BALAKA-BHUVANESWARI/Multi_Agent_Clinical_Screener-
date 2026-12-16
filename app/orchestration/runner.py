@@ -68,11 +68,11 @@ class Workflow:
         if request is None and snap.next:
             self._execute(None, thread_id, on_step)
 
-    def list_runs(self) -> List[str]:
+    def list_runs(self, limit: int = 20) -> List[str]:
         with closing(self._connection.cursor()) as cursor:
             try:
                 rows = cursor.execute(
-                    "SELECT thread_id FROM checkpoints GROUP BY thread_id ORDER BY MAX(rowid) DESC LIMIT 20"
+                    "SELECT thread_id FROM checkpoints GROUP BY thread_id ORDER BY MAX(rowid) DESC LIMIT ?", (limit,)
                 ).fetchall()
             except sqlite3.OperationalError:
                 return []

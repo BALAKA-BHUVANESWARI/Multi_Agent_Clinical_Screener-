@@ -18,6 +18,7 @@ import statistics
 import sys
 import tempfile
 import time
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -72,6 +73,8 @@ def run_once(workflow, traces_dir: Path, inject_fault: bool) -> dict:
     report = state.get("report_body", "")
     return {
         "injected_fault": inject_fault,
+        "provider": "gemini",
+        "models": dict(Counter(e.get("model", "not recorded") for e in calls)),  # model -> successful calls
         "completed": approval_request is not None,
         "critic_pass": state.get("critic_status") == "PASS",
         "screening_correct": {k: decisions.count(k) for k in EXPECTED_DECISIONS} == EXPECTED_DECISIONS,
@@ -86,6 +89,13 @@ def run_once(workflow, traces_dir: Path, inject_fault: bool) -> dict:
         "output_tokens": sum(e.get("output_tokens") or 0 for e in calls),
         "errors": state.get("errors", []),
     }
+
+
+def models_used(results: list) -> str:
+    total = Counter()
+    for result in results:
+        total.update(result.get("models", {}))
+    return ", ".join(f"`{model}` ({count} calls)" for model, count in total.most_common()) or "none"
 
 
 def ratio(good: int, total: int) -> str:
@@ -103,6 +113,7 @@ def render(results: list, model: str) -> str:
         "`python evaluation/run_system_evaluation.py`.",
         f"Real runs against `{model}` on the 8 synthetic abstracts: {len(normal)} normal runs and "
         f"{len(faults)} runs with one injected Gemini 503. Every run stopped at human approval; no email was sent.",
+        f"Provider: Gemini. Models that answered: {models_used(results)}. The models used by each run are in the JSON results.",
         "",
         "## 1. Quality",
         "",
@@ -176,6 +187,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=5, help="normal runs")
     parser.add_argument("--faults", type=int, default=3, help="runs with one injected Gemini 503")
+    parser.add_argument("--out", type=Path, default=OUT_DIR, help="folder for the report and the JSON results")
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory(prefix="screener-eval-", ignore_cleanup_errors=True) as tmp:
@@ -203,15 +215,17 @@ def main() -> None:
                 results.append(result)
                 print(f"run {number}/{len(plan)}  {'injected 503' if inject else 'normal':12}  "
                       f"{'completed' if result['completed'] else 'FAILED':9}  {result['seconds']:6.1f}s  "
-                      f"retries={result['retries']}  {'; '.join(result['errors'])}", flush=True)
+                      f"retries={result['retries']}  models={', '.join(result['models']) or 'none'}  "
+                      f"{'; '.join(result['errors'])}", flush=True)
                 if number < len(plan):
                     time.sleep(5)  # stay under the free-tier rate limit
         finally:
             workflow.close()
 
-        (OUT_DIR / "system_evaluation_results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-        (OUT_DIR / "system_evaluation.md").write_text(render(results, settings.gemini_model), encoding="utf-8")
-        print(f"\nWrote {OUT_DIR / 'system_evaluation.md'}")
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "system_evaluation_results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+        (args.out / "system_evaluation.md").write_text(render(results, settings.gemini_model), encoding="utf-8")
+        print(f"\nWrote {args.out / 'system_evaluation.md'}")
 
 
 if __name__ == "__main__":

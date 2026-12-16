@@ -14,10 +14,10 @@ import streamlit as st  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.main import STEP_LABELS  # noqa: E402
 from app.orchestration.runner import Workflow  # noqa: E402
-from app.services import approval_service  # noqa: E402
+from app.services import approval_service, metrics  # noqa: E402
 
 PAGES = ["1. Research question", "2. Retrieval status", "3. Screening results", "4. Evidence report",
-         "5. Critic review", "6. Human approval", "7. Delivery status"]
+         "5. Critic review", "6. Human approval", "7. Delivery status", "8. Metrics"]
 EXAMPLES = [
     "What do the eligible synthetic trials report about metformin and cardiovascular outcomes?",
     "Which synthetic studies qualify under the screening rules?",
@@ -172,7 +172,8 @@ def page_approval(state: dict, request, run_id: str) -> None:
     expired = approval_service.is_expired(requested_at)
     deadline = approval_service.expires_at(requested_at)
     if expired:
-        st.error(f"This approval request expired on {deadline:%d %B %Y at %H:%M} UTC. Nothing has been sent, and nothing "
+        when = f" on {deadline:%d %B %Y at %H:%M} UTC" if deadline else ""
+        st.error(f"This approval request expired{when}. Nothing has been sent, and nothing "
                  "will be sent automatically. Read the report again, then renew the request to approve it.")
     elif deadline:
         st.caption(f"This approval request expires on {deadline:%d %B %Y at %H:%M} UTC. After that it has to be renewed.")
@@ -233,6 +234,68 @@ def page_delivery(state: dict, request) -> None:
         st.warning(error)
 
 
+def page_metrics() -> None:
+    st.header("Metrics")
+    st.caption("Measured from all the runs saved on this computer. Time spent waiting for a human is not counted.")
+    with workflow() as wf:
+        report = metrics.collect(wf)
+    runs, totals = report["runs"], report["totals"]
+    if not runs:
+        st.info("No runs yet. Start a screening run on the first page.")
+        return
+
+    def seconds(value) -> str:
+        return "n/a" if value is None else f"{value:.1f} s"
+
+    def percent(part: int, whole: int) -> str:
+        return "n/a" if not whole else f"{100 * part / whole:.0f}%"
+
+    def row(title: str, items) -> None:
+        st.subheader(title)
+        for column, (label, value) in zip(st.columns(len(items)), items):
+            column.metric(label, value, border=True)
+
+    decisions, deliveries = totals["decisions"], totals["deliveries"]
+    approved, rejected = decisions.get("approve", 0), decisions.get("reject", 0)
+    cost = totals["cost_per_run"]
+    row("Speed", [
+        ("Time to a report (median)", seconds(totals["median_report_s"])),
+        ("Retrieval (median)", seconds(totals["median_retrieval_s"])),
+        ("Gemini time per run (median)", seconds(totals["median_ai_s"])),
+    ])
+    row("Cost", [
+        ("Gemini calls", totals["ai_calls"]),
+        ("Tokens per run (average)", "n/a" if totals["tokens_per_run"] is None else f"{totals['tokens_per_run']:,}"),
+        ("Cost per run", "free tier" if cost is None else f"${cost:.4f}"),
+    ])
+    if cost is None:
+        st.caption("To estimate cost on a paid plan, set GEMINI_INPUT_USD_PER_1M and GEMINI_OUTPUT_USD_PER_1M in .env.")
+    row("Reliability", [
+        ("Reports produced", f"{totals['with_report']} of {len(runs)}"),
+        ("Retries", totals["retries"]),
+        ("Critic revisions", totals["revisions"]),
+        ("Needs review", percent(totals["needs_review"], totals["screened"])),
+    ])
+    row("Human approval and email", [
+        ("Approval rate", percent(approved, approved + rejected)),
+        ("Rejection rate", percent(rejected, approved + rejected)),
+        ("Expired approvals", decisions.get("expired", 0)),
+        ("Email delivery success", percent(deliveries.get("sent", 0), sum(deliveries.values()))),
+    ])
+    st.caption(f"{approved} approved, {rejected} rejected, {decisions.get('request_changes', 0)} sent back for changes. "
+               f"{deliveries.get('sent', 0)} email(s) sent, {deliveries.get('failed', 0)} failed, "
+               f"{deliveries.get('uncertain', 0)} uncertain.")
+
+    st.subheader("Every run")
+    st.dataframe([{
+        "Run": r["run_id"], "Status": r["status"], "Model used": r["model_used"],
+        "Time to report (s)": r["report_s"], "Retrieval (s)": r["retrieval_s"], "Gemini (s)": r["ai_s"],
+        "Gemini calls": r["ai_calls"], "Tokens": r["prompt_tokens"] + r["output_tokens"], "Retries": r["retries"],
+        "Critic revisions": r["revisions"], "Needs review": f"{r['needs_review']} of {r['screened']}",
+        "Question": r["question"],
+    } for r in runs], hide_index=True)
+
+
 def main() -> None:
     st.set_page_config(page_title="Clinical Trial Literature Screener", layout="wide")
     if "go_to" in st.session_state:
@@ -259,6 +322,8 @@ def main() -> None:
 
     if page == PAGES[0]:
         page_question()
+    elif page == PAGES[7]:
+        page_metrics()
     elif not run_id:
         st.info("Start a screening run on the first page.")
     elif page == PAGES[1]:

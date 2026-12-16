@@ -24,6 +24,8 @@ class Settings:
     gemini_model: str
     gemini_fallback_models: tuple  # tried in turn when gemini_model is busy or times out
     llm_timeout_s: float
+    input_usd_per_1m: float        # only used to estimate cost on the Metrics page; 0 = free tier
+    output_usd_per_1m: float
     # PubMed
     ncbi_api_key: str
     pubmed_timeout_s: float
@@ -61,6 +63,8 @@ def get_settings() -> Settings:
             if name.strip()
         ),
         llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "60")),
+        input_usd_per_1m=float(os.getenv("GEMINI_INPUT_USD_PER_1M", "0")),
+        output_usd_per_1m=float(os.getenv("GEMINI_OUTPUT_USD_PER_1M", "0")),
         ncbi_api_key=os.getenv("NCBI_API_KEY", "").strip(),
         pubmed_timeout_s=float(os.getenv("PUBMED_TIMEOUT_S", "20")),
         pubmed_max_results=int(os.getenv("PUBMED_MAX_RESULTS", "10")),

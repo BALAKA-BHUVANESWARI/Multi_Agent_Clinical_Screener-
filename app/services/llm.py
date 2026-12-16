@@ -20,6 +20,26 @@ class LLMError(Exception):
     """The LLM could not produce a usable answer (after retries, or permanently)."""
 
 
+class LLMOutputError(LLMError):
+    """The LLM answered, but its answers failed validation even after being told what was wrong."""
+
+
+class _InvalidAnswer(TransientError):
+    """One answer that failed validation and may still be retried."""
+
+
+def correction_for(error: ValidationError) -> str:
+    """Tell the model what was wrong. Only field names and messages: the rejected answer is not echoed back."""
+    problems = "\n".join(
+        f"- {'.'.join(str(part) for part in e['loc']) or 'response'}: {e['msg']}" for e in error.errors()[:8]
+    )
+    return (
+        "\n\nYour previous answer was rejected because it did not match the required JSON schema:\n"
+        f"{problems}\n"
+        "Send the complete answer again as valid JSON that matches the schema, with no other text."
+    )
+
+
 def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}.txt").read_text(encoding="utf-8")
 
@@ -94,7 +114,12 @@ def _call_gemini(system: str, user: str, schema: Type[BaseModel], model: str) ->
 
 
 def generate_structured(system: str, user: str, schema: Type[T]) -> T:
-    """Ask the LLM for JSON matching `schema`. Invalid output counts as a transient failure."""
+    """Ask the LLM for JSON matching `schema`.
+
+    A model that is busy or unreachable is swapped for the next one. An answer that fails validation
+    is retried with the problem spelled out: first by the same model, then by the next one. After
+    `max_retries` invalid answers this raises LLMOutputError. A malformed answer is never returned.
+    """
     settings = get_settings()
     if not settings.gemini_api_key:
         raise LLMError(
@@ -105,11 +130,16 @@ def generate_structured(system: str, user: str, schema: Type[T]) -> T:
     # that is overloaded is left after one failure. Each model gets `max_retries` attempts.
     models = list(dict.fromkeys([settings.gemini_model, *settings.gemini_fallback_models]))
     rotation = iter(models * settings.max_retries)
+    ask_again = None  # the model that gets one chance to correct its own answer
+    correction = ""
+    invalid_answers = 0
 
     def attempt() -> T:
-        model = next(rotation)
+        nonlocal ask_again, correction, invalid_answers
+        model = ask_again or next(rotation)
+        ask_again = None
         try:
-            raw = _call_gemini(system, user, schema, model)
+            raw = _call_gemini(system, user + correction, schema, model)
         except PermanentError as exc:
             if model == settings.gemini_model:
                 raise  # bad key or bad request: no point in trying anything else
@@ -117,13 +147,21 @@ def generate_structured(system: str, user: str, schema: Type[T]) -> T:
         try:
             return schema.model_validate_json(raw)
         except ValidationError as exc:
-            raise TransientError(
-                f"Invalid structured output for {schema.__name__}: {exc.error_count()} validation error(s)"
-            ) from exc
+            invalid_answers += 1
+            correction = correction_for(exc)
+            if invalid_answers == 1:
+                ask_again = model
+            message = f"Invalid structured output for {schema.__name__}: {exc.error_count()} validation error(s)"
+            log_event("invalid_output", model=model, schema=schema.__name__, attempt=invalid_answers)
+            if invalid_answers >= settings.max_retries:
+                raise LLMOutputError(message) from exc
+            raise _InvalidAnswer(message) from exc
 
     try:
         return with_retries(attempt, name="llm", max_retries=settings.max_retries * len(models),
                             backoff_base_s=settings.backoff_base_s * 2,
                             sleep=lambda seconds: time.sleep(min(seconds, MAX_BACKOFF_S)))
+    except _InvalidAnswer as exc:
+        raise LLMOutputError(str(exc)) from exc
     except (TransientError, PermanentError) as exc:
         raise LLMError(str(exc)) from exc

@@ -17,7 +17,7 @@ from app.orchestration.state import ScreenerState
 from app.schemas.evidence import CriticResult
 from app.schemas.research import ResearchQuestion, RetrievalResult, StudyRecord
 from app.services import approval_service, gmail_service, report_generator
-from app.services.llm import LLMError
+from app.services.llm import LLMError, LLMOutputError
 from app.services.observability import log_event, set_run_id, span
 
 
@@ -96,7 +96,7 @@ def summarizer(state: ScreenerState) -> dict:
     stage = state["stage"]
     is_critic_revision = stage == "critiqued"
     feedback = state.get("human_feedback", "")
-    table, synthesis = {}, {}
+    table, synthesis, warnings = {}, {}, []
     for source, eligible in state["eligible_studies"].items():
         records = [StudyRecord(**r) for r in eligible]  # INCLUDED studies only
         sizes = {d["record_id"]: d["sample_size"] for d in state["screening_results"][source]}
@@ -105,14 +105,26 @@ def summarizer(state: ScreenerState) -> dict:
             issues = [i for i in state["critic_issues"] if i["source_type"] == source]
         if is_critic_revision or feedback:
             previous = {"studies": state["evidence_table"].get(source, []), **state["synthesis"].get(source, {})}
+        extractive = False
         try:
             rows, text, limitations = summarizer_agent.summarize(records, sizes, issues, feedback, previous)
+        except LLMOutputError as exc:
+            log_event("offline_fallback", source=source, error=str(exc))
+            rows, text, limitations = summarizer_agent.summarize_without_llm(records, sizes)
+            extractive = True
+            warnings.append(f"Gemini's summary of the {source} source failed validation, "
+                            "so that section quotes the abstracts directly.")
         except LLMError as exc:
             return {"stage": "summary_failed",
                     "errors": state.get("errors", []) + [f"Summarizer failed for the {source} source: {exc}"]}
         table[source] = [row.model_dump() for row in rows]
         synthesis[source] = {"text": text, "limitations": limitations}
+        if extractive:
+            synthesis[source]["extractive"] = True
     update = {"evidence_table": table, "synthesis": synthesis, "stage": "summarized"}
+    if warnings:
+        known = state.get("errors", [])
+        update["errors"] = known + [w for w in warnings if w not in known]
     if is_critic_revision:
         update["revision_count"] = state.get("revision_count", 0) + 1
     return update
@@ -120,9 +132,12 @@ def summarizer(state: ScreenerState) -> dict:
 
 @traced
 def critic(state: ScreenerState) -> dict:
-    drafts = {source: {"rows": state["evidence_table"][source], "synthesis": state["synthesis"][source]["text"],
-                       "limitations": state["synthesis"][source]["limitations"]}
-              for source in state["evidence_table"]}
+    drafts = {}
+    for source, rows in state["evidence_table"].items():
+        summary = state["synthesis"][source]
+        drafts[source] = {"rows": rows, "synthesis": summary["text"], "limitations": summary["limitations"]}
+        if summary.get("extractive"):
+            drafts[source]["extractive"] = True
     result = critic_agent.review(drafts, _records_by_source(state), state["screening_results"],
                                  state.get("revision_count", 0), get_settings().max_critic_revisions)
     result = CriticResult.model_validate(result.model_dump())

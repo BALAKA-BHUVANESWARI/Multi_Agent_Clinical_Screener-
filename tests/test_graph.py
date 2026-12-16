@@ -116,6 +116,17 @@ def test_summarizer_llm_failure_stops_without_a_report(workflow, fake_llm):
     assert "report_body" not in state
 
 
+def test_summary_in_the_wrong_format_falls_back_to_quoting_the_abstracts(workflow, fake_llm, sent_emails):
+    fake_llm.summaries = [llm.LLMOutputError("Invalid structured output for SummaryOutput")]
+    state, request = workflow.snapshot(workflow.start(QUESTION, RECIPIENT))
+    assert request is not None, "the report is still offered to the human"
+    assert "OFFLINE FALLBACK" in request["body"]
+    assert "Events occurred in 24 of 160 participants assigned metformin" in request["body"]
+    assert any("failed validation" in error for error in state["errors"])
+    assert [name for name, _ in fake_llm.calls] == ["SummaryOutput"]  # nothing generated, so no semantic check
+    assert sent_emails == []
+
+
 def test_one_revision_then_pass(workflow, fake_llm):
     fake_llm.critiques = [bad_critique(), LLMCriticOutput(issues=[])]
     state, request = workflow.snapshot(workflow.start(QUESTION, RECIPIENT))

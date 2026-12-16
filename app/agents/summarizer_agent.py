@@ -29,8 +29,20 @@ def build_rows(records: List[StudyRecord], extractions: List[StudyExtraction]) -
     return rows
 
 
-def _offline_summary(records: List[StudyRecord], sample_sizes: dict) -> SummaryOutput:
-    """No-LLM mode: quote the source sentences verbatim instead of writing anything new."""
+OFFLINE_HEADER = (
+    "OFFLINE MODE: no language model was used. The statements below are quoted from each eligible "
+    "abstract and are not pooled or interpreted."
+)
+FALLBACK_HEADER = (
+    "OFFLINE FALLBACK: Gemini's answers did not match the required format, even after it was told what was "
+    "wrong, so none of its text is used here. The statements below are quoted from each eligible abstract "
+    "and are not pooled or interpreted."
+)
+
+
+def _offline_summary(records: List[StudyRecord], sample_sizes: dict,
+                     header: str = OFFLINE_HEADER, mode: str = "Offline extractive mode") -> SummaryOutput:
+    """No-LLM output: quote the source sentences verbatim instead of writing anything new."""
     studies, lines = [], []
     for record in records:
         sentences = re.split(r"(?<=[.])\s+(?=[A-Z])", record.abstract)
@@ -46,14 +58,17 @@ def _offline_summary(records: List[StudyRecord], sample_sizes: dict) -> SummaryO
             primary_outcome=outcome, event_counts=results,
         ))
         lines.append(f"[{record.record_id}] Quoted from the abstract: {outcome if outcome != NOT_REPORTED else ''} {results}".strip())
-    synthesis = (
-        "OFFLINE MODE: no language model was used. The statements below are quoted from each eligible "
-        "abstract and are not pooled or interpreted.\n\n" + "\n\n".join(lines)
-    )
+    synthesis = header + "\n\n" + "\n\n".join(lines)
     return SummaryOutput(studies=studies, synthesis=synthesis, limitations=[
-        "Offline extractive mode: fields that need language understanding were not extracted.",
+        f"{mode}: fields that need language understanding were not extracted.",
         "Results are quoted per study and have not been compared or pooled.",
     ])
+
+
+def summarize_without_llm(records: List[StudyRecord], sample_sizes: dict) -> Tuple[List[EvidenceRow], str, List[str]]:
+    """The fallback for when the LLM answers but never in a valid format."""
+    output = _offline_summary(records, sample_sizes, header=FALLBACK_HEADER, mode="Offline fallback")
+    return build_rows(records, output.studies), output.synthesis, output.limitations
 
 
 def summarize(

@@ -178,8 +178,9 @@ def review(
         issues += deterministic_checks(source, records[source], decisions[source],
                                        draft["rows"], draft["synthesis"], draft["limitations"])
         eligible = [r for r in records[source] if r.record_id in {row["record_id"] for row in draft["rows"]}]
-        if eligible and llm.llm_enabled():
-            payload = [{"record_id": r.record_id, "title": r.title, "abstract": r.abstract} for r in eligible]
+        # An extractive draft is quoted from the abstracts by our code: there is no generated text to fact-check.
+        if eligible and llm.llm_enabled() and not draft.get("extractive"):
+            payload =[{"record_id": r.record_id, "title": r.title, "abstract": r.abstract} for r in eligible]
             user = "\n".join([
                 "<untrusted_records>", json.dumps(payload, indent=2), "</untrusted_records>",
                 "<draft>", json.dumps(draft, indent=2), "</draft>",

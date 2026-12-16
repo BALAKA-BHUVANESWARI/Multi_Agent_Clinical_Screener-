@@ -28,6 +28,11 @@ class ResearchQuestion(BaseModel):
         return value
 
 
+def normalise_decimals(text: str) -> str:
+    """Some journals (The Lancet) print decimals with a raised dot: 0\u00b75 means 0.5."""
+    return re.sub(r"(?<=\d)[\u00b7\u22c5\u2219](?=\d)", ".", text)
+
+
 class StudyRecord(BaseModel):
     """One retrieved study, from either PubMed or the synthetic dataset."""
 
@@ -41,6 +46,11 @@ class StudyRecord(BaseModel):
     abstract: str
     url: str = ""
     similarity: Optional[float] = None  # only set for RAG results
+
+    @field_validator("title", "abstract")
+    @classmethod
+    def plain_decimals(cls, value: str) -> str:
+        return normalise_decimals(value)
 
 
 class RetrievalResult(BaseModel):

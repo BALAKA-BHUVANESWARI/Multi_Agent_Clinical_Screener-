@@ -33,6 +33,23 @@ SAMPLE_SIZE_PATTERNS = [
     rf"(?:^|[.,;:]\s+|\bIn this[^,]*,\s*|\bA total of\s+){NUMBER}\s+(?:\w+\s+){{0,2}}?{PEOPLE}\b[^.]*?\bwere\s+(?:randomi[sz]ed|randomly|enrolled|recruited|included)",
 ]
 
+# Ways an abstract says that participants were already taking metformin and something else was being tested.
+BACKGROUND_METFORMIN = re.compile("|".join([
+    r"\b(?:add(?:ed|-on|ing)?(?:\s+therapy)?\s+to|on top of)\s+(?:[\w-]+\s+){0,3}?metformin",
+    r"\bbackground\s+(?:[\w-]+\s+){0,2}?metformin",
+    r"\bany combination of\s+metformin",
+    r"\b(?:inadequately|insufficiently|poorly|not adequately)\s+controlled\s+(?:[\w-]+\s+){0,2}?(?:with|on|by)\s+metformin",
+    r"\b(?:insufficient|inadequate|poor)\s+(?:[\w-]+\s+){0,2}?control\s+(?:with|on)\s+metformin",
+    r"\bon\s+(?:a\s+)?stable[\s-]+(?:daily\s+)?(?:dose\s+(?:of\s+)?)?metformin",
+    r"\bon\s+metformin\s+for\b",
+]), re.IGNORECASE)
+
+
+def metformin_is_only_background(text: str) -> bool:
+    """True if metformin is mentioned, and every single mention is as existing or background medication."""
+    text = " ".join(text.split()).lower()
+    return "metformin" in text and "metformin" not in BACKGROUND_METFORMIN.sub(" ", text)
+
 
 @dataclass
 class Facts:
@@ -133,7 +150,11 @@ def read_facts(record: StudyRecord) -> Facts:
     # Rule: scope (population, treatment, outcome)
     if re.search(r"type\s*(?:2|ii)\s+diabetes|\bt2dm?\b", lower) and re.search(r"\badults?\b", lower):
         facts.population = "yes"
-    if "metformin" in lower:
+    if metformin_is_only_background(text):
+        facts.treatment = "no"
+        facts.failed.append("Out of scope: metformin is only a background medication, not the treatment being studied")
+        support(r"metformin")
+    elif "metformin" in lower:
         facts.treatment = "yes"
     else:
         facts.treatment = "no"

@@ -13,7 +13,7 @@ from typing import Dict, List, Set
 
 from app.agents import eligibility_agent
 from app.schemas.evidence import NOT_REPORTED, CriticIssue, CriticResult, LLMCriticOutput
-from app.schemas.research import StudyRecord
+from app.schemas.research import StudyRecord, normalise_decimals
 from app.services import llm
 
 _WORDS = {w: i for i, w in enumerate(
@@ -41,7 +41,7 @@ def cited_ids(text: str) -> Set[str]:
 
 def numbers_in(text: str) -> Set[float]:
     """All numbers in the text, including number words ('six' -> 6). Identifiers are ignored."""
-    text = _CITATION.sub(" ", text)
+    text = normalise_decimals(_CITATION.sub(" ", text))
     text = re.sub(r"\btype[\s-]*(?:2|ii)\b", " ", text, flags=re.I)
     found = {float(n.replace(",", "")) for n in re.findall(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", text)}
     found.update(float(_WORDS[w]) for w in re.findall(r"[a-z]+", text.lower()) if w in _WORDS)
@@ -50,7 +50,7 @@ def numbers_in(text: str) -> Set[float]:
 
 def percentages_in(text: str) -> Set[float]:
     """Numbers written as percentages. Checked separately: '40%' is not supported by 'aged 40'."""
-    return {float(n) for n in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|percent\b|per cent\b)", text, re.I)}
+    return {float(n) for n in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|percent\b|per cent\b)", normalise_decimals(text), re.I)}
 
 
 def _sentences(text: str) -> List[str]:

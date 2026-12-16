@@ -192,7 +192,7 @@ Requests are spaced to stay under NCBI's limit of 3 per second (10 with an API k
 Applied in `app/agents/eligibility_agent.py`:
 
 - **INCLUDE**: human randomised trial, published 2015 or later, reported total sample size > 50, adults with type 2 diabetes, metformin treatment, cardiovascular outcome.
-- **EXCLUDE**: animal study, non-randomised, before 2015, 50 or fewer participants, or clearly out of scope. The failed rule is stated.
+- **EXCLUDE**: animal study, non-randomised, before 2015, 50 or fewer participants, or clearly out of scope (including a trial of another drug where metformin is only background medication). The failed rule is stated.
 - **NEEDS_REVIEW**: a required detail is missing or unclear and no definite exclusion applies. The missing detail is listed.
 
 A definite exclusion is decided before the LLM is ever called. A sample size proposed by the LLM is accepted only if it comes with a quote that appears verbatim in the abstract and contains that number. If the LLM is unavailable, open PubMed records stay NEEDS_REVIEW; they are never included on keywords alone.
@@ -398,7 +398,7 @@ The first two columns are calculated from the runs of the system evaluation abov
 
 | Item | Status |
 |---|---|
-| Unit tests | 208 of 208 passed |
+| Unit tests | 224 of 224 passed |
 | Live PubMed search | Verified against the real API (`pytest -m integration` passed, 10 records) |
 | Synthetic RAG with the real embedding model and FAISS | Verified |
 | 8 expected screening decisions | Verified: 3 included, 4 excluded, 1 needs review |
@@ -414,6 +414,7 @@ The first two columns are calculated from the runs of the system evaluation abov
 | Full run after all changes | Verified: real Gemini and live PubMed (10 records), Critic PASS, stopped at human approval, nothing sent |
 | Dashboard page | Verified in the browser against the saved runs, in the dark and the light theme |
 | Evaluation dataset | Verified with 5 real Gemini runs: all 14 known answers right in each |
+| All 10 example questions with live PubMed | Verified: each reached human approval with Critic PASS, nothing sent |
 
 ## 18. Observability
 

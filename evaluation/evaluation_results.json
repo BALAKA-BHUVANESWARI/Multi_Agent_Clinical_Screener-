@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-16T20:47:43+05:30",
+  "generated_at": "2026-12-16T21:40:19+05:30",
   "note": "Unit tests. Gemini, PubMed and Gmail are mocked; live checks are run separately.",
-  "total": 208,
-  "passed": 208,
+  "total": 224,
+  "passed": 224,
   "failed": 0,
   "skipped": 0,
   "scenarios": [

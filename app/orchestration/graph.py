@@ -113,7 +113,8 @@ def summarizer(state: ScreenerState) -> dict:
             previous = {"studies": state["evidence_table"].get(source, []), **state["synthesis"].get(source, {})}
         extractive = False
         try:
-            rows, text, limitations = summarizer_agent.summarize(records, sizes, issues, feedback, previous)
+            rows, text, limitations = summarizer_agent.summarize(records, sizes, issues, feedback, previous,
+                                                               question=state["research_question"])
         except LLMOutputError as exc:
             log_event("offline_fallback", source=source, error=str(exc))
             rows, text, limitations = summarizer_agent.summarize_without_llm(records, sizes)

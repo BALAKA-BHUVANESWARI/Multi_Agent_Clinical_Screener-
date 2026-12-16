@@ -44,7 +44,7 @@
   },
   {
     "date": "2026-12-16T15:11:45+00:00",
-    "label": "Current version",
+    "label": "Before the summary change",
     "commit": "2ed6514",
     "model": "gemini-3.5-flash-lite",
     "backup_models": [
@@ -64,5 +64,28 @@
     "retrieval_questions": 8,
     "median_seconds": 17.5,
     "tokens_per_run": 3447
+  },
+  {
+    "date": "2026-12-16T17:29:11+00:00",
+    "label": "Summary answers the question asked",
+    "commit": "fc7205a",
+    "model": "gemini-3.5-flash-lite",
+    "backup_models": [
+      "gemini-3.1-flash-lite",
+      "gemini-3.6-flash"
+    ],
+    "prompts": "f7e6a33",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "top_k": 8,
+    "runs": 5,
+    "reports": 5,
+    "screening_right": 5,
+    "event_counts_right": 5,
+    "numbers_checked": 129,
+    "numbers_unsupported": 0,
+    "retrieval_hits": 8,
+    "retrieval_questions": 8,
+    "median_seconds": 12.0,
+    "tokens_per_run": 3980
   }
 ]

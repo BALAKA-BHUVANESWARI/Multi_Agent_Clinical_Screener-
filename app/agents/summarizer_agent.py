@@ -29,6 +29,16 @@ def build_rows(records: List[StudyRecord], extractions: List[StudyExtraction]) -
     return rows
 
 
+SOURCE_NAMES = {
+    "synthetic": "fictional test abstracts written for this project",
+    "pubmed": "published abstracts retrieved from PubMed",
+}
+
+# Questions about studies that were screened out. The Summarizer never sees those studies, and when it was given
+# such a question it offered the eligible ones as the answer. It writes its general summary instead, and the
+# report's screening section answers the question.
+_ABOUT_SCREENED_OUT = re.compile(r"\bexclu|\bleft out\b|\brejected\b|\bneeds?\b.*\breview|\bhuman\b.*\breview", re.I)
+
 OFFLINE_HEADER = (
     "OFFLINE MODE: no language model was used. The statements below are quoted from each eligible "
     "abstract and are not pooled or interpreted."
@@ -77,6 +87,7 @@ def summarize(
     issues: Optional[List[dict]] = None,
     human_feedback: str = "",
     previous: Optional[dict] = None,
+    question: str = "",
 ) -> Tuple[List[EvidenceRow], str, List[str]]:
     """Return (evidence rows, synthesis text, limitations). Raises llm.LLMError on LLM failure."""
     if not records:
@@ -88,6 +99,10 @@ def summarize(
         payload = [{"record_id": r.record_id, "title": r.title, "publication_year": r.publication_year,
                     "abstract": r.abstract} for r in records]
         parts = ["<untrusted_records>", json.dumps(payload, indent=2), "</untrusted_records>"]
+        if question and not _ABOUT_SCREENED_OUT.search(question):
+            source = records[0].source_type
+            parts += ["<source>", SOURCE_NAMES.get(source, source), "</source>",
+                      "<research_question>", json.dumps(question), "</research_question>"]
         if previous:
             parts += ["<previous_draft>", json.dumps(previous, indent=2), "</previous_draft>"]
         if issues:

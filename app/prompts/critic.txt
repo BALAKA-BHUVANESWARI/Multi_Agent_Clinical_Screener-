@@ -9,7 +9,7 @@ Report an issue with severity "critical" when you find any of these:
 - missing_info_as_fact: a detail the abstract does not report but the draft presents as known (including statistical significance, confidence intervals, p-values).
 - contradiction: the draft contradicts an abstract, contradicts itself, or hides that studies point in different directions.
 - unsupported_conclusion: a claim of proven benefit or harm, a causal claim, a pooled result, or medical advice.
-- missing_limitations: important limitations stated in the abstracts are absent.
+- missing_limitations: a limitation that an abstract states about its own design or reporting (for example no p-value, or baseline risk not described) is absent from the whole draft. A result or a secondary outcome that the draft simply does not discuss is not a limitation.
 
 Use severity "minor" only for style or clarity points that do not affect correctness.
 For each issue give the record_id when it concerns one study, and a specific, actionable detail.

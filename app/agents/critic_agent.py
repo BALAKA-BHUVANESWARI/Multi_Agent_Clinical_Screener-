@@ -22,6 +22,7 @@ _WORDS = {w: i for i, w in enumerate(
 _WORDS.update({"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90})
 
 _CITATION = re.compile(r"\[((?:SYN\d+|PMID:\s*\d+)(?:\s*[,;]\s*(?:SYN\d+|PMID:\s*\d+))*)\]")
+_ANY_ID = re.compile(r"\b(?:SYN\d+|PMID:?\s*\d+)\b", re.I)
 _P_VALUE = re.compile(r"\bp\s*(?:-?value)?\s*(?:[<>=≤≥]|of)\s*0?\.\d", re.I)
 _CI_VALUE = re.compile(r"(?:95\s*%\s*(?:CI|confidence)|confidence interval|\bCI\b)[^.]{0,20}\d", re.I)
 _OVERCLAIMS = [
@@ -39,9 +40,19 @@ def cited_ids(text: str) -> Set[str]:
     return ids
 
 
+def mentioned_ids(text: str) -> Set[str]:
+    """Every record ID in the text, with or without square brackets."""
+    ids: Set[str] = set()
+    for match in _ANY_ID.findall(text):
+        digits = re.sub(r"\D", "", match)
+        ids.add(f"PMID:{digits}" if match.upper().startswith("PMID") else f"SYN{digits}")
+    return ids
+
+
 def numbers_in(text: str) -> Set[float]:
     """All numbers in the text, including number words ('six' -> 6). Identifiers are ignored."""
     text = normalise_decimals(_CITATION.sub(" ", text))
+    text = _ANY_ID.sub(" ", text)  # an ID written without brackets
     text = re.sub(r"\btype[\s-]*(?:2|ii)\b", " ", text, flags=re.I)
     found = {float(n.replace(",", "")) for n in re.findall(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", text)}
     found.update(float(_WORDS[w]) for w in re.findall(r"[a-z]+", text.lower()) if w in _WORDS)
@@ -91,13 +102,14 @@ def deterministic_checks(
         if row["source_type"] != source:
             add("source_mixing", f"A {row['source_type']} row appears in the {source} evidence table.", row["record_id"])
     citations = cited_ids(synthesis)
+    mentioned = mentioned_ids(synthesis)  # leaving the brackets off must not get an ID past these checks
     wrong_prefix = "PMID:" if source == "synthetic" else "SYN"
-    for cid in sorted(citations):
+    for cid in sorted(mentioned):
         if cid.startswith(wrong_prefix):
             add("source_mixing", f"[{cid}] is cited in the {source} synthesis but belongs to the other source.", cid)
 
     # Identifiers and excluded studies.
-    for cid in sorted(citations):
+    for cid in sorted(mentioned):
         if cid.startswith(wrong_prefix):
             continue
         if cid not in by_id:
@@ -143,7 +155,7 @@ def deterministic_checks(
     # Numbers and wording in the synthesis.
     all_text = " ".join(r.abstract for r in records if r.record_id in included)
     for sentence in _sentences(synthesis):
-        ids = cited_ids(sentence) & set(by_id)
+        ids = mentioned_ids(sentence) & set(by_id)
         if ids:
             evidence = " ".join(f"{by_id[i].title} {by_id[i].abstract} {by_id[i].publication_year}" for i in sorted(ids))
             allowed = numbers_in(evidence)
@@ -180,7 +192,8 @@ def review(
         eligible = [r for r in records[source] if r.record_id in {row["record_id"] for row in draft["rows"]}]
         # An extractive draft is quoted from the abstracts by our code: there is no generated text to fact-check.
         if eligible and llm.llm_enabled() and not draft.get("extractive"):
-            payload =[{"record_id": r.record_id, "title": r.title, "abstract": r.abstract} for r in eligible]
+            payload = [{"record_id": r.record_id, "title": r.title, "publication_year": r.publication_year,
+                        "abstract": r.abstract} for r in eligible]
             user = "\n".join([
                 "<untrusted_records>", json.dumps(payload, indent=2), "</untrusted_records>",
                 "<draft>", json.dumps(draft, indent=2), "</draft>",

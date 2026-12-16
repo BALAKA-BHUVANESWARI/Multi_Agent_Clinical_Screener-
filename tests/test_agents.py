@@ -61,6 +61,37 @@ def test_summarizer_prompt_contains_only_eligible_studies(fake_llm, eligible):
         assert excluded not in prompt
 
 
+def test_summarizer_is_told_what_was_asked(fake_llm, eligible):
+    summarizer_agent.summarize(eligible, {}, question="Does metformin reduce strokes?")
+    assert '"Does metformin reduce strokes?"' in fake_llm.calls[0][1]
+
+
+def test_a_revision_is_told_what_was_asked_too(fake_llm, eligible):
+    summarizer_agent.summarize(eligible, {}, issues=[{"detail": "cite SYN008"}], question="Does metformin reduce strokes?")
+    assert '"Does metformin reduce strokes?"' in fake_llm.calls[0][1]
+
+
+def test_the_workflow_passes_the_question_to_the_summarizer(workflow, fake_llm, fake_retrieval, sent_emails):
+    workflow.start("Does metformin reduce strokes in adults?", "reviewer@example.com")
+    prompts = [user for schema, user in fake_llm.calls if schema == "SummaryOutput"]
+    assert prompts and '"Does metformin reduce strokes in adults?"' in prompts[0]
+
+
+def test_the_summarizer_is_told_that_the_test_abstracts_are_fictional(fake_llm, eligible):
+    summarizer_agent.summarize(eligible, {}, question="Which recent PubMed trials investigate metformin?")
+    assert "fictional test abstracts" in fake_llm.calls[0][1]
+
+
+@pytest.mark.parametrize("question", [
+    "Which studies of metformin and heart outcomes were excluded, and why?",
+    "Which studies of metformin and heart outcomes need a human to review them, and why?",
+])
+def test_a_question_about_screened_out_studies_gets_the_general_summary(fake_llm, eligible, question):
+    """Regression: asked which studies need human review, Gemini answered with the three eligible studies."""
+    summarizer_agent.summarize(eligible, {}, question=question)
+    assert "<research_question>" not in fake_llm.calls[0][1]
+
+
 def test_no_eligible_studies_means_no_llm_call(fake_llm):
     rows, text, _ = summarizer_agent.summarize([], {})
     assert rows == [] and "nothing to synthesise" in text and fake_llm.calls == []
@@ -190,6 +221,39 @@ def test_not_reported_wording_variants_are_not_treated_as_values(synthetic_recor
     parsed = SummaryOutput.model_validate(raw)
     rows = [r.model_dump() for r in summarizer_agent.build_rows(eligible, parsed.studies)]
     draft = {"rows": rows, "synthesis": parsed.synthesis, "limitations": parsed.limitations}
+    assert check(synthetic_records, decisions, draft) == set()
+
+
+def test_the_critic_is_shown_the_publication_year_that_the_summarizer_was_shown(fake_llm, synthetic_records, decisions, draft):
+    """Regression: without it the Critic called a correct year invented and blocked the report."""
+    critic_agent.review({"synthetic": draft}, {"synthetic": synthetic_records}, {"synthetic": decisions}, 0, 2)
+    [prompt] = [user for schema, user in fake_llm.calls if schema == "LLMCriticOutput"]
+    assert '"publication_year": 2019' in prompt
+
+
+@pytest.mark.parametrize("sentence", [
+    "The studies that qualify are SYN008, SYN002 and SYN001.",
+    "The study that qualifies is PMID:41311237.",
+    "The study that qualifies is PMID: 41311237.",
+])
+def test_a_record_id_written_without_brackets_is_not_read_as_a_number(sentence):
+    """Regression: 'SYN008' was read as the number 8 and the report was blocked."""
+    assert critic_agent.numbers_in(sentence) == set()
+
+
+@pytest.mark.parametrize("sentence, expected", [
+    ("SYN005 also found a benefit.", "excluded_study_in_synthesis"),
+    ("SYN099 also found a benefit.", "incorrect_source_id"),
+    ("PMID:99999999 also found a benefit.", "source_mixing"),
+    ("SYN008 enrolled 320 adults.", "unsupported_number"),
+])
+def test_leaving_the_brackets_off_does_not_get_an_id_past_the_critic(synthetic_records, decisions, draft, sentence, expected):
+    draft["synthesis"] += " " + sentence
+    assert expected in check(synthetic_records, decisions, draft)
+
+
+def test_an_eligible_study_named_without_brackets_is_fine(synthetic_records, decisions, draft):
+    draft["synthesis"] += " SYN008 enrolled 160 adults."
     assert check(synthetic_records, decisions, draft) == set()
 
 

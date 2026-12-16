@@ -126,7 +126,7 @@ secrets/                   OAuth client file and token (git-ignored)
 |---|---|---|---|---|
 | Search / Retrieval | `app/agents/search_agent.py` | question | one `RetrievalResult` per source | No |
 | Eligibility | `app/agents/eligibility_agent.py` | retrieved records | `ScreeningDecision` per record | Only for ambiguous records |
-| Summarizer | `app/agents/summarizer_agent.py` | **included** records of one source | evidence rows, synthesis, limitations | Yes |
+| Summarizer | `app/agents/summarizer_agent.py` | **included** records of one source, and the question | evidence rows, a synthesis that answers the question, limitations | Yes |
 | Critic | `app/agents/critic_agent.py` | draft + original abstracts | `PASS` / `REVISE` / `FAIL` + issues | Yes, after deterministic checks |
 
 Agents never call each other and never choose what runs next. Gmail is a plain service that no agent imports (there is a test for that).
@@ -382,15 +382,15 @@ python evaluation/evaluate.py --label "what I changed"
 
 It runs the real workflow five times on the same question, never approves anything (so nothing is emailed) and adds the result to [evaluation/history.json](evaluation/history.json). The Evaluation tab of the Dashboard shows the versions side by side. So far, all measured on 16 December 2026:
 
-| Measure | Before backup models | After backup models | Current version |
-|---|---|---|---|
-| Reports produced | 2 of 5 | 5 of 5 | 5 of 5 |
-| Screening decisions all right | 2 of 2 reports | 5 of 5 reports | 5 of 5 reports |
-| Event counts all right | 2 of 2 reports | 5 of 5 reports | 5 of 5 reports |
-| Hallucination rate (numbers not in the source abstracts) | not measured | not measured | 0% (0 of 135 numbers) |
-| Right abstract in the top 3 search results | not measured | not measured | 8 of 8 questions |
-| Median time to a report | 42.5 s | 20.4 s | 17.5 s |
-| Tokens per run | 3,432 | 5,407 | 3,447 |
+| Measure | Before backup models | After backup models | Before the summary change | Current version |
+|---|---|---|---|---|
+| Reports produced | 2 of 5 | 5 of 5 | 5 of 5 | 5 of 5 |
+| Screening decisions all right | 2 of 2 reports | 5 of 5 reports | 5 of 5 reports | 5 of 5 reports |
+| Event counts all right | 2 of 2 reports | 5 of 5 reports | 5 of 5 reports | 5 of 5 reports |
+| Hallucination rate (numbers not in the source abstracts) | not measured | not measured | 0% (0 of 135 numbers) | 0% (0 of 129 numbers) |
+| Right abstract in the top 3 search results | not measured | not measured | 8 of 8 questions | 8 of 8 questions |
+| Median time to a report | 42.5 s | 20.4 s | 17.5 s | 12.0 s |
+| Tokens per run | 3,432 | 5,407 | 3,447 | 3,980 |
 
 The first two columns are calculated from the runs of the system evaluation above, which used the same question; hallucinations and retrieval were not scored at the time. Each column is only 5 runs, so this catches a change that breaks something; it is not a benchmark.
 
@@ -398,7 +398,7 @@ The first two columns are calculated from the runs of the system evaluation abov
 
 | Item | Status |
 |---|---|
-| Unit tests | 224 of 224 passed |
+| Unit tests | 239 of 239 passed |
 | Live PubMed search | Verified against the real API (`pytest -m integration` passed, 10 records) |
 | Synthetic RAG with the real embedding model and FAISS | Verified |
 | 8 expected screening decisions | Verified: 3 included, 4 excluded, 1 needs review |
@@ -414,7 +414,7 @@ The first two columns are calculated from the runs of the system evaluation abov
 | Full run after all changes | Verified: real Gemini and live PubMed (10 records), Critic PASS, stopped at human approval, nothing sent |
 | Dashboard page | Verified in the browser against the saved runs, in the dark and the light theme |
 | Evaluation dataset | Verified with 5 real Gemini runs: all 14 known answers right in each |
-| All 10 example questions with live PubMed | Verified: each reached human approval with Critic PASS, nothing sent |
+| All 10 example questions with live PubMed | Verified: all 10 reached human approval with Critic PASS in one full run, nothing sent. Gemini's answers vary, so the Critic can still block a run |
 
 ## 18. Observability
 
@@ -470,6 +470,7 @@ Prompt injection: abstracts are wrapped as untrusted data in every prompt, the L
 - The sample-size and study-type rules use regular expressions plus PubMed publication types. Unusual phrasing leads to NEEDS_REVIEW (the safe direction), and a misleading abstract could still be misread.
 - The screening scope is fixed to the assignment (metformin, cardiovascular outcomes, adults with type 2 diabetes). A different question does not change the rules.
 - The LLM Critic is the same model family as the Summarizer, so their mistakes can correlate. The deterministic checks and the human reviewer are the backstops.
+- The summary is written to answer the question asked, but nothing measures how well it does. Questions about excluded or needs-review studies get a general summary, because the Summarizer never sees those studies; the screening section of the report answers them.
 - Reconciling an uncertain delivery is manual, because the `gmail.send` scope cannot read the Sent folder.
 - Single user, local SQLite. No authentication on the Streamlit UI; run it on localhost only.
 - There is no background scheduler. An expired approval request is flagged the next time the app or the CLI is opened.

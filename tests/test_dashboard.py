@@ -1,5 +1,6 @@
 """The measurements behind the Dashboard page: tool calls, correctness, hallucinations, CPU and database."""
 
+import importlib.util
 from datetime import datetime, timezone
 
 import pytest
@@ -173,6 +174,28 @@ def test_the_test_dataset_matches_the_abstracts(by_id):
     assert {q["expected"] for q in dataset["retrieval"]} == set(by_id)
     included = {record_id for record_id, label in dataset["screening"].items() if label == "INCLUDE"}
     assert set(dataset["event_counts"]) == included
+
+
+def test_an_evaluation_is_summarised_into_one_history_row():
+    path = quality.DATASET_PATH.with_name("evaluate.py")
+    spec = importlib.util.spec_from_file_location("evaluate_script", path)
+    evaluate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(evaluate)
+
+    def answers(counts_correct):
+        return {"screening_correct": 8, "screening_total": 8, "counts_correct": counts_correct, "counts_total": 6}
+
+    row = evaluate.summarise("new prompt", {"model": "some-model"}, [
+        {"completed": True, "seconds": 20.0, "tokens": 4000, "answers": answers(6), "numbers": {"checked": 10, "unsupported": 0}},
+        {"completed": True, "seconds": 30.0, "tokens": 6000, "answers": answers(5), "numbers": {"checked": 12, "unsupported": 1}},
+        {"completed": False, "seconds": 5.0, "tokens": 0, "answers": None, "numbers": None},
+    ], hits=7, questions=8)
+    assert row.pop("date")
+    assert row == {
+        "label": "new prompt", "model": "some-model", "runs": 3, "reports": 2,
+        "screening_right": 2, "event_counts_right": 1, "numbers_checked": 22, "numbers_unsupported": 1,
+        "retrieval_hits": 7, "retrieval_questions": 8, "median_seconds": 25.0, "tokens_per_run": 5000,
+    }
 
 
 # ------------------------------------- the human, the machine and the databases

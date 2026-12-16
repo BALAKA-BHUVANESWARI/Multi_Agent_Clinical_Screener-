@@ -1,0 +1,45 @@
+[
+  {
+    "date": "2026-12-16T14:00:36+00:00",
+    "label": "Before adding backup models",
+    "commit": "63e9c99",
+    "model": "gemini-3.5-flash-lite",
+    "backup_models": [],
+    "prompts": "60d7def",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "top_k": 8,
+    "runs": 5,
+    "reports": 2,
+    "screening_right": 2,
+    "event_counts_right": 2,
+    "numbers_checked": null,
+    "numbers_unsupported": null,
+    "retrieval_hits": null,
+    "retrieval_questions": null,
+    "median_seconds": 42.5,
+    "tokens_per_run": 3432
+  },
+  {
+    "date": "2026-12-16T14:10:11+00:00",
+    "label": "After adding backup models",
+    "commit": "c55b1ac",
+    "model": "gemini-3.5-flash-lite",
+    "backup_models": [
+      "gemini-3.1-flash-lite",
+      "gemini-3.6-flash"
+    ],
+    "prompts": "60d7def",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "top_k": 8,
+    "runs": 5,
+    "reports": 5,
+    "screening_right": 5,
+    "event_counts_right": 5,
+    "numbers_checked": null,
+    "numbers_unsupported": null,
+    "retrieval_hits": null,
+    "retrieval_questions": null,
+    "median_seconds": 20.4,
+    "tokens_per_run": 5407
+  }
+]

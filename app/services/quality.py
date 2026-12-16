@@ -9,13 +9,22 @@ Both read a finished run's saved state. Nothing here calls a model.
 import json
 import re
 from functools import lru_cache
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 from app.agents.critic_agent import _sentences, cited_ids, numbers_in, percentages_in
 from app.config import PROJECT_ROOT
 from app.schemas.evidence import NOT_REPORTED
 
 DATASET_PATH = PROJECT_ROOT / "evaluation" / "dataset.json"
+HISTORY_PATH = PROJECT_ROOT / "evaluation" / "history.json"
+
+
+def load_history() -> List[Dict[str, Any]]:
+    """Results of earlier evaluation runs, oldest first. Written by evaluation/evaluate.py."""
+    try:
+        return json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
 
 
 @lru_cache(maxsize=1)

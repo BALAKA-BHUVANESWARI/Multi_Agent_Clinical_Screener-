@@ -1,0 +1,20 @@
+.env
+.env.*
+!.env.example
+secrets/
+token.json
+credentials.json
+client_secret*.json
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/runtime/
+*.sqlite
+.claude/
+
+# local only: screenshots show a personal email address
+screenshots/
+*.zip
+*.pdf
+traces/*.jsonl
